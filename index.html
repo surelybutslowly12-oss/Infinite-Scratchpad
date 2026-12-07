@@ -8,9 +8,10 @@
     :root {
       --bg-canvas: #f5f6f8;
       --dot-color: #d1d5db;
-      --glass-bg: rgba(255, 255, 255, 0.78);
-      --glass-border: rgba(255, 255, 255, 0.9);
-      --glass-shadow: 0 8px 28px rgba(31, 41, 55, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+      /* 改用高質感半透明純色與微光邊框，避免 backdrop-filter 拖垮半透明視窗 GPU 效能 */
+      --glass-bg: rgba(255, 255, 255, 0.92);
+      --glass-border: rgba(209, 213, 219, 0.85);
+      --glass-shadow: 0 6px 20px rgba(31, 41, 55, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
       --text-primary: #1f2937;
       --text-secondary: #6b7280;
     }
@@ -24,13 +25,12 @@
       border: 1px solid rgba(156, 163, 175, 0.4);
     }
 
-    /* 頂部控制列：可拖曳移動視窗 */
     .titlebar {
       position: fixed; top: 0; left: 0; right: 0; height: 36px;
       display: flex; align-items: center; justify-content: space-between;
       padding: 0 8px 0 14px;
-      background: rgba(245, 246, 248, 0.92);
-      border-bottom: 1px solid rgba(209, 213, 219, 0.45);
+      background: #f0f2f5;
+      border-bottom: 1px solid rgba(209, 213, 219, 0.6);
       -webkit-app-region: drag;
       z-index: 999;
     }
@@ -63,14 +63,13 @@
 
     .file-btn {
       height: 24px; padding: 0 9px;
-      border: 1px solid rgba(209, 213, 219, 0.75);
-      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(209, 213, 219, 0.85);
+      background: #ffffff;
       color: #374151; font-size: 11px; font-weight: 500;
       border-radius: 6px; cursor: pointer;
-      transition: all 0.15s;
     }
     .file-btn:hover {
-      background: #ffffff;
+      background: #f9fafb;
       border-color: #9ca3af;
       color: #111827;
     }
@@ -83,7 +82,6 @@
       width: 28px; height: 26px; border: none; background: transparent;
       color: #4b5563; border-radius: 6px; cursor: pointer;
       display: flex; align-items: center; justify-content: center;
-      transition: background 0.15s, color 0.15s;
     }
     .win-btn:hover { background: rgba(0, 0, 0, 0.07); color: #111827; }
     .win-btn.close:hover { background: #ef4444; color: #ffffff; }
@@ -99,21 +97,21 @@
       position: absolute; top: 0; left: 0;
       transform-origin: 0 0;
       width: 1px; height: 1px;
+      will-change: transform;
     }
 
+    /* 縮減至 4000x4000（VRAM 佔用從 400MB 降至 64MB，大幅消除多圖卡頓） */
     #draw-canvas {
-      position: absolute; top: -5000px; left: -5000px;
-      width: 10000px; height: 10000px;
+      position: absolute; top: -2000px; left: -2000px;
+      width: 4000px; height: 4000px;
       pointer-events: none;
     }
 
-    /* Liquid Glass Top Toolbar */
     .top-bar {
       position: fixed; top: 46px; left: 50%; transform: translateX(-50%);
       display: flex; align-items: center; gap: 8px;
       padding: 5px 12px; border-radius: 999px;
       background: var(--glass-bg);
-      backdrop-filter: blur(22px);
       border: 1px solid var(--glass-border);
       box-shadow: var(--glass-shadow);
       z-index: 100;
@@ -137,16 +135,14 @@
       border: 1px solid transparent; background: transparent;
       color: var(--text-primary); font-size: 12px; font-weight: 500;
       padding: 4px 10px; border-radius: 999px; cursor: pointer;
-      transition: all 0.18s ease;
     }
-    .pill-btn:hover { background: rgba(255, 255, 255, 0.7); }
+    .pill-btn:hover { background: #f3f4f6; }
     .pill-btn.active {
-      background: rgba(255, 255, 255, 0.95);
-      border-color: rgba(209, 213, 219, 0.85);
+      background: #ffffff;
+      border-color: rgba(209, 213, 219, 0.9);
       box-shadow: 0 2px 6px rgba(0,0,0,0.06);
     }
 
-    /* Liquid Glass Bottom Dock */
     .dock-wrapper {
       position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
       display: flex; align-items: center; gap: 10px; z-index: 100;
@@ -156,7 +152,6 @@
       display: flex; align-items: center; gap: 4px;
       padding: 5px; border-radius: 999px;
       background: var(--glass-bg);
-      backdrop-filter: blur(22px);
       border: 1px solid var(--glass-border);
       box-shadow: var(--glass-shadow);
     }
@@ -165,38 +160,36 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       width: 54px; height: 44px; border-radius: 999px;
       border: 1px solid transparent; background: transparent;
-      color: var(--text-secondary); cursor: pointer; transition: all 0.18s ease;
+      color: var(--text-secondary); cursor: pointer;
     }
     .dock-item svg { width: 16px; height: 16px; stroke-width: 1.75; margin-bottom: 2px; }
     .dock-item span { font-size: 10px; font-weight: 500; }
     .dock-item:hover { color: var(--text-primary); }
     .dock-item.active {
-      background: rgba(255, 255, 255, 0.95);
+      background: #ffffff;
       color: var(--text-primary);
-      border-color: rgba(255, 255, 255, 0.95);
-      box-shadow: 0 3px 10px rgba(31, 41, 55, 0.08), inset 0 1px 1px #fff;
+      border-color: rgba(209, 213, 219, 0.9);
+      box-shadow: 0 2px 8px rgba(31, 41, 55, 0.08);
     }
 
     .fab-add {
       width: 52px; height: 52px; border-radius: 50%;
       background: var(--glass-bg);
-      backdrop-filter: blur(22px);
       border: 1px solid var(--glass-border);
       box-shadow: var(--glass-shadow);
       color: var(--text-primary); cursor: pointer;
       display: flex; align-items: center; justify-content: center;
-      transition: transform 0.15s ease, background 0.15s ease;
     }
-    .fab-add:hover { transform: scale(1.05); background: rgba(255, 255, 255, 0.95); }
+    .fab-add:hover { background: #ffffff; }
 
-    /* Sticky Notes & Pasted Images */
     .note-card {
-      position: absolute; min-width: 180px; min-height: 120px;
+      position: absolute; min-width: 160px; min-height: 110px;
       background: #ffffff;
-      border: 1px solid #e5e7eb; border-radius: 14px;
-      box-shadow: 0 10px 25px rgba(17, 24, 39, 0.07);
+      border: 1px solid #d1d5db; border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(17, 24, 39, 0.07);
       display: flex; flex-direction: column; overflow: hidden;
       resize: both;
+      transform: translateZ(0);
     }
     .note-header {
       height: 26px; padding: 0 10px;
@@ -204,6 +197,7 @@
       border-bottom: 1px solid #e5e7eb;
       display: flex; align-items: center; justify-content: space-between;
       cursor: grab; font-size: 11px; color: #9ca3af;
+      flex-shrink: 0;
     }
     .note-header:active { cursor: grabbing; }
     .note-colors { display: flex; gap: 5px; }
@@ -225,12 +219,13 @@
     .note-img {
       width: 100%; height: calc(100% - 26px); object-fit: contain;
       pointer-events: none; display: block; background: #fafafa;
+      image-rendering: -webkit-optimize-contrast;
     }
 
     .zoom-badge {
       position: fixed; right: 14px; bottom: 16px;
       padding: 5px 11px; border-radius: 999px; font-size: 11px; font-weight: 500;
-      background: var(--glass-bg); backdrop-filter: blur(16px);
+      background: var(--glass-bg);
       border: 1px solid var(--glass-border); color: var(--text-secondary);
       cursor: pointer; z-index: 100;
     }
@@ -238,7 +233,7 @@
     .toast {
       position: fixed; top: 92px; left: 50%; transform: translateX(-50%);
       padding: 6px 14px; border-radius: 999px;
-      background: rgba(31, 41, 55, 0.88); color: #ffffff;
+      background: rgba(31, 41, 55, 0.9); color: #ffffff;
       font-size: 12px; font-weight: 500;
       opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
       z-index: 1000;
@@ -247,10 +242,8 @@
   </style>
 </head>
 <body>
-  <!-- 隱藏的開啟舊檔選擇器 -->
   <input type="file" id="open-file-input" accept=".scratchpad,.json" style="display:none" />
 
-  <!-- 頂部控制列 -->
   <div class="titlebar">
     <div class="titlebar-left">
       <div class="opacity-control" title="Adjust entire window transparency (5% - 100%)">
@@ -280,11 +273,10 @@
 
   <div id="viewport">
     <div id="world">
-      <canvas id="draw-canvas" width="10000" height="10000"></canvas>
+      <canvas id="draw-canvas" width="4000" height="4000"></canvas>
     </div>
   </div>
 
-  <!-- Top Liquid Glass Toolbar -->
   <div class="top-bar">
     <div class="brand">
       <span class="brand-icon">( &nbsp; )</span>
@@ -295,7 +287,6 @@
     <button class="pill-btn" id="clear-ink-btn">Clear Ink</button>
   </div>
 
-  <!-- Bottom Liquid Glass Dock -->
   <div class="dock-wrapper">
     <div class="dock">
       <button class="dock-item active" data-tool="select">
@@ -333,9 +324,7 @@
 
   <script>
     let ipc = null;
-    try {
-      ipc = window.require('electron').ipcRenderer;
-    } catch (e) {}
+    try { ipc = window.require('electron').ipcRenderer; } catch (e) {}
 
     const viewport = document.getElementById('viewport');
     const world = document.getElementById('world');
@@ -344,6 +333,9 @@
     const pageTitleLabel = document.getElementById('page-title-label');
     const toastEl = document.getElementById('toast');
 
+    const CANVAS_OFFSET = 2000;
+    const CANVAS_SIZE = 4000;
+
     let scale = 1, panX = window.innerWidth / 2, panY = window.innerHeight / 2;
     let currentTool = 'select';
     let isPanning = false, spacePressed = false, startPan = { x: 0, y: 0 };
@@ -351,6 +343,10 @@
     let inkHistory = [];
     let isPinned = true;
     let currentFileName = 'Infinite Scratchpad';
+    let cachedInkDataUrl = '';
+    let inkDirty = false;
+    let persistTimer = null;
+    let rafPending = false;
 
     const NOTE_COLORS = ['#ffffff', '#f9fafb', '#f3f4f6', '#e5e7eb', '#d1d5db'];
 
@@ -361,15 +357,22 @@
       toastEl._timer = setTimeout(() => toastEl.classList.remove('show'), 1800);
     }
 
-    function updateTransform() {
-      world.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+    function applyTransformImmediate() {
+      world.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
       viewport.style.backgroundPosition = `${panX}px ${panY}px`;
       viewport.style.backgroundSize = `${24 * scale}px ${24 * scale}px`;
       document.getElementById('zoom-reset').textContent = `${Math.round(scale * 100)}%`;
+      rafPending = false;
     }
-    updateTransform();
 
-    // 視窗控制按鈕
+    function updateTransform() {
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(applyTransformImmediate);
+      }
+    }
+    applyTransformImmediate();
+
     document.getElementById('min-btn').addEventListener('click', () => ipc?.send('window-control', 'minimize'));
     document.getElementById('max-btn').addEventListener('click', () => ipc?.send('window-control', 'maximize'));
     document.getElementById('close-btn').addEventListener('click', () => {
@@ -377,7 +380,6 @@
       else window.close();
     });
 
-    // 整張視窗透明度調整
     const opacitySlider = document.getElementById('opacity-slider');
     const opacityVal = document.getElementById('opacity-val');
     opacitySlider.addEventListener('input', (e) => {
@@ -387,7 +389,6 @@
       else document.documentElement.style.opacity = pct / 100;
     });
 
-    // Pin Top 切換
     const pinBtn = document.getElementById('pin-btn');
     pinBtn.addEventListener('click', () => {
       isPinned = !isPinned;
@@ -395,7 +396,6 @@
       ipc?.send('toggle-always-on-top', isPinned);
     });
 
-    // 工具切換
     document.querySelectorAll('.dock-item').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.dock-item').forEach(b => b.classList.remove('active'));
@@ -405,7 +405,6 @@
       });
     });
 
-    // 無限畫布平移與縮放
     viewport.addEventListener('wheel', (e) => {
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) {
@@ -428,16 +427,17 @@
 
     function screenToCanvas(clientX, clientY) {
       return {
-        x: (clientX - panX) / scale + 5000,
-        y: (clientY - panY) / scale + 5000
+        x: (clientX - panX) / scale + CANVAS_OFFSET,
+        y: (clientY - panY) / scale + CANVAS_OFFSET
       };
     }
 
     function saveInkSnapshot() {
-      if (inkHistory.length > 20) inkHistory.shift();
-      inkHistory.push(canvas.toDataURL());
+      if (inkHistory.length > 15) inkHistory.shift();
+      cachedInkDataUrl = canvas.toDataURL();
+      inkHistory.push(cachedInkDataUrl);
+      inkDirty = false;
     }
-    saveInkSnapshot();
 
     viewport.addEventListener('pointerdown', (e) => {
       if (e.target.closest('.note-card')) return;
@@ -481,6 +481,7 @@
         }
         ctx.stroke();
         lastPt = pt;
+        inkDirty = true;
       }
     });
 
@@ -491,39 +492,71 @@
       }
       if (isDrawing) {
         isDrawing = false;
-        saveInkSnapshot();
-        persistState();
+        if (inkDirty) {
+          saveInkSnapshot();
+          schedulePersist();
+        }
       }
     });
 
     document.getElementById('undo-btn').addEventListener('click', () => {
       if (inkHistory.length <= 1) return;
       inkHistory.pop();
-      loadInkFromDataURL(inkHistory[inkHistory.length - 1], true);
+      cachedInkDataUrl = inkHistory[inkHistory.length - 1];
+      loadInkFromDataURL(cachedInkDataUrl, true);
     });
 
     document.getElementById('clear-ink-btn').addEventListener('click', () => {
-      ctx.clearRect(0, 0, 10000, 10000);
+      ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
       saveInkSnapshot();
-      persistState();
+      schedulePersist();
     });
 
     function loadInkFromDataURL(dataUrl, shouldPersist = false) {
       ctx.globalCompositeOperation = 'source-over';
-      ctx.clearRect(0, 0, 10000, 10000);
+      ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+      cachedInkDataUrl = dataUrl || '';
       if (!dataUrl) {
-        if (shouldPersist) persistState();
+        if (shouldPersist) schedulePersist();
         return;
       }
       const img = new Image();
       img.onload = () => {
         ctx.drawImage(img, 0, 0);
-        if (shouldPersist) persistState();
+        if (shouldPersist) schedulePersist();
       };
       img.src = dataUrl;
     }
 
-    // 便條紙與圖片貼上
+    function optimizePastedImage(file, callback) {
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1280;
+        let w = img.naturalWidth || 400;
+        let h = img.naturalHeight || 300;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d');
+        octx.fillStyle = '#ffffff';
+        octx.fillRect(0, 0, w, h);
+        octx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(objectUrl);
+
+        const displayW = Math.min(440, Math.max(220, w));
+        const displayH = Math.round(displayW * (h / w)) + 26;
+        const dataUrl = off.toDataURL('image/webp', 0.82);
+        callback({ dataUrl, displayW, displayH });
+      };
+      img.src = objectUrl;
+    }
+
     function createCard({ x, y, width = 230, height = 160, text = '', imgSrc = null, bg = '#ffffff' }, skipPersist = false) {
       const card = document.createElement('div');
       card.className = 'note-card';
@@ -542,14 +575,14 @@
         const dot = document.createElement('span');
         dot.className = 'color-dot';
         dot.style.background = c;
-        dot.onclick = () => { card.style.background = c; persistState(); };
+        dot.onclick = () => { card.style.background = c; schedulePersist(); };
         colorsDiv.appendChild(dot);
       });
 
       const delBtn = document.createElement('button');
       delBtn.className = 'note-del';
       delBtn.innerHTML = '&times;';
-      delBtn.onclick = () => { card.remove(); persistState(); };
+      delBtn.onclick = () => { card.remove(); schedulePersist(); };
 
       header.appendChild(colorsDiv);
       header.appendChild(delBtn);
@@ -558,6 +591,7 @@
       if (imgSrc) {
         const img = document.createElement('img');
         img.className = 'note-img';
+        img.decoding = 'async';
         img.src = imgSrc;
         card.appendChild(img);
       } else {
@@ -565,215 +599,4 @@
         body.className = 'note-body';
         body.contentEditable = 'true';
         body.textContent = text;
-        body.addEventListener('input', persistState);
-        card.appendChild(body);
-      }
-
-      let dragging = false, offset = { x: 0, y: 0 };
-      header.addEventListener('pointerdown', (e) => {
-        if (e.target === delBtn || e.target.classList.contains('color-dot')) return;
-        dragging = true;
-        offset = { x: e.clientX / scale - parseFloat(card.style.left), y: e.clientY / scale - parseFloat(card.style.top) };
-        e.stopPropagation();
-      });
-      window.addEventListener('pointermove', (e) => {
-        if (!dragging) return;
-        card.style.left = `${e.clientX / scale - offset.x}px`;
-        card.style.top = `${e.clientY / scale - offset.y}px`;
-      });
-      window.addEventListener('pointerup', () => {
-        if (dragging) { dragging = false; persistState(); }
-      });
-
-      new ResizeObserver(() => persistState()).observe(card);
-      world.appendChild(card);
-      if (!skipPersist) persistState();
-      return card;
-    }
-
-    document.getElementById('add-note-btn').addEventListener('click', () => {
-      createCard({
-        x: (window.innerWidth / 2 - panX) / scale - 115,
-        y: (window.innerHeight / 2 - panY) / scale - 80,
-        text: ''
-      });
-    });
-
-    viewport.addEventListener('dblclick', (e) => {
-      if (e.target.closest('.note-card')) return;
-      createCard({
-        x: (e.clientX - panX) / scale - 115,
-        y: (e.clientY - panY) / scale - 40,
-        text: ''
-      });
-    });
-
-    window.addEventListener('paste', (e) => {
-      if (document.activeElement.contentEditable === 'true') return;
-      const items = e.clipboardData?.items || [];
-      for (const item of items) {
-        if (item.type.startsWith('image/')) {
-          const reader = new FileReader();
-          reader.onload = (ev) => {
-            createCard({
-              x: (window.innerWidth / 2 - panX) / scale - 160,
-              y: (window.innerHeight / 2 - panY) / scale - 120,
-              width: 320, height: 240, imgSrc: ev.target.result
-            });
-          };
-          reader.readAsDataURL(item.getAsFile());
-          return;
-        }
-      }
-      const txt = e.clipboardData?.getData('text/plain');
-      if (txt) {
-        createCard({
-          x: (window.innerWidth / 2 - panX) / scale - 115,
-          y: (window.innerHeight / 2 - panY) / scale - 80,
-          text: txt
-        });
-      }
-    });
-
-    // 序列化目前整頁狀態（便條紙 + 圖片 + 手寫筆跡 + 視角）
-    function getWorkspaceData() {
-      const cards = [...document.querySelectorAll('.note-card')].map(c => ({
-        x: parseFloat(c.style.left),
-        y: parseFloat(c.style.top),
-        width: c.offsetWidth,
-        height: c.offsetHeight,
-        bg: c.style.background,
-        text: c.querySelector('.note-body')?.textContent || '',
-        imgSrc: c.querySelector('.note-img')?.src || null
-      }));
-      return {
-        version: 1,
-        title: currentFileName,
-        view: { scale, panX, panY },
-        cards,
-        inkDataUrl: canvas.toDataURL()
-      };
-    }
-
-    function applyWorkspaceData(data, fileName = 'Infinite Scratchpad') {
-      document.querySelectorAll('.note-card').forEach(c => c.remove());
-      (data.cards || []).forEach(c => createCard(c, true));
-
-      if (data.view) {
-        scale = data.view.scale || 1;
-        panX = data.view.panX ?? window.innerWidth / 2;
-        panY = data.view.panY ?? window.innerHeight / 2;
-      } else {
-        scale = 1;
-        panX = window.innerWidth / 2;
-        panY = window.innerHeight / 2;
-      }
-      updateTransform();
-
-      inkHistory = [];
-      loadInkFromDataURL(data.inkDataUrl || null, false);
-      setTimeout(() => saveInkSnapshot(), 80);
-
-      currentFileName = fileName;
-      pageTitleLabel.textContent = currentFileName;
-      persistState();
-    }
-
-    function persistState() {
-      try {
-        localStorage.setItem('infinite_scratchpad_v2', JSON.stringify(getWorkspaceData()));
-      } catch (e) {}
-    }
-
-    // 1. 開新頁面 (New)
-    function newBlankPage() {
-      if (!confirm('Start a new blank page? Unsaved changes on the current page will be cleared.')) return;
-      applyWorkspaceData({ cards: [], inkDataUrl: null }, 'Untitled Page');
-      showToast('New blank page created');
-    }
-
-    // 2. 存檔 (Save 為 .scratchpad 檔案)
-    function savePageToFile() {
-      const data = getWorkspaceData();
-      const timestamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-      const suggestedName = currentFileName === 'Infinite Scratchpad' || currentFileName === 'Untitled Page'
-        ? `scratchpad-${timestamp}.scratchpad`
-        : `${currentFileName.replace(/\.scratchpad$/i, '')}.scratchpad`;
-
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = suggestedName;
-      a.click();
-      URL.revokeObjectURL(url);
-
-      currentFileName = suggestedName.replace(/\.scratchpad$/i, '');
-      pageTitleLabel.textContent = currentFileName;
-      showToast(`Saved: ${suggestedName}`);
-    }
-
-    // 3. 開舊頁面 (Open 讀取 .scratchpad 或 .json 檔案)
-    const openFileInput = document.getElementById('open-file-input');
-    function triggerOpenPage() {
-      openFileInput.value = '';
-      openFileInput.click();
-    }
-
-    openFileInput.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const parsed = JSON.parse(ev.target.result);
-          const cleanTitle = file.name.replace(/\.(scratchpad|json)$/i, '');
-          applyWorkspaceData(parsed, cleanTitle);
-          showToast(`Opened: ${file.name}`);
-        } catch (err) {
-          alert('Invalid scratchpad file.');
-        }
-      };
-      reader.readAsText(file);
-    });
-
-    document.getElementById('new-page-btn').addEventListener('click', newBlankPage);
-    document.getElementById('save-page-btn').addEventListener('click', savePageToFile);
-    document.getElementById('open-page-btn').addEventListener('click', triggerOpenPage);
-
-    // 快捷鍵支援：Space 拖曳畫布 + Ctrl+N / Ctrl+O / Ctrl+S
-    window.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        savePageToFile();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
-        e.preventDefault();
-        triggerOpenPage();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
-        e.preventDefault();
-        newBlankPage();
-      } else if (e.code === 'Space' && document.activeElement.contentEditable !== 'true') {
-        spacePressed = true;
-        viewport.style.cursor = 'grab';
-      }
-    });
-    window.addEventListener('keyup', (e) => {
-      if (e.code === 'Space') {
-        spacePressed = false;
-        viewport.style.cursor = currentTool === 'select' ? 'default' : 'crosshair';
-      }
-    });
-
-    // 啟動時還原上次自動暫存的頁面
-    const saved = JSON.parse(localStorage.getItem('infinite_scratchpad_v2') || 'null');
-    if (saved) {
-      applyWorkspaceData(saved, saved.title || 'Infinite Scratchpad');
-    } else {
-      createCard({
-        x: -120, y: -90, width: 250, height: 150,
-        text: '• New / Open / Save buttons on top bar\n• Ctrl+S to save, Ctrl+O to open old pages\n• Drag top-left slider to fade whole window'
-      });
-    }
-  </script>
-</body>
-</html>
+        body.addEventListener('input', schedulePersist);
