@@ -4,1693 +4,621 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Infinite Scratchpad</title>
-  <!-- Minimal Gray & White (    ) SVG Favicon -->
-  <link id="favicon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23F5F6F8'/%3E%3Cpath d='M32 34 C14 52, 14 76, 32 94' fill='none' stroke='%236B7280' stroke-width='9' stroke-linecap='round'/%3E%3Cpath d='M96 34 C114 52, 114 76, 96 94' fill='none' stroke='%236B7280' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link id="apple-icon-link" rel="apple-touch-icon" href="" />
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --board-opacity: 0.96;
-      --glass-bg: rgba(235, 238, 242, 0.56);
-      --glass-border: rgba(255, 255, 255, 0.78);
-      --glass-shadow:
-        0 14px 34px -6px rgba(17, 24, 39, 0.14),
-        0 4px 12px -2px rgba(17, 24, 39, 0.06),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
-        inset 0 -1.5px 2px rgba(255, 255, 255, 0.52),
-        inset 0 0 14px rgba(255, 255, 255, 0.28);
-      --glass-capsule-bg: rgba(255, 255, 255, 0.44);
-      --glass-capsule-shadow:
-        0 6px 16px -3px rgba(17, 24, 39, 0.12),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
-        inset 0 -1px 1.5px rgba(255, 255, 255, 0.65),
-        inset 0 0 10px rgba(255, 255, 255, 0.35);
-      --glass-text: #374151;
-      --glass-text-active: #111827;
+      --bg-canvas: #f5f6f8;
+      --dot-color: #d1d5db;
+      --glass-bg: rgba(255, 255, 255, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.9);
+      --glass-shadow: 0 8px 28px rgba(31, 41, 55, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+      --text-primary: #1f2937;
+      --text-secondary: #6b7280;
     }
 
-    body.dark-theme {
-      --glass-bg: rgba(42, 45, 52, 0.58);
-      --glass-border: rgba(255, 255, 255, 0.24);
-      --glass-shadow:
-        0 14px 34px -6px rgba(0, 0, 0, 0.42),
-        0 4px 12px -2px rgba(0, 0, 0, 0.25),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.36),
-        inset 0 -1.5px 2px rgba(255, 255, 255, 0.14),
-        inset 0 0 14px rgba(255, 255, 255, 0.06);
-      --glass-capsule-bg: rgba(255, 255, 255, 0.16);
-      --glass-capsule-shadow:
-        0 6px 16px -3px rgba(0, 0, 0, 0.32),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.48),
-        inset 0 -1px 1.5px rgba(255, 255, 255, 0.18),
-        inset 0 0 10px rgba(255, 255, 255, 0.10);
-      --glass-text: #d1d5db;
-      --glass-text-active: #ffffff;
-    }
-
-    * {
-      box-sizing: border-box;
-      user-select: none;
-    }
-
+    * { box-sizing: border-box; user-select: none; }
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: transparent;
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-canvas);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text-primary);
+      border: 1px solid rgba(156, 163, 175, 0.4);
     }
 
-    /* Dynamic background backdrop (controlled by Opacity slider) */
-    #canvas-backdrop {
-      position: fixed;
-      inset: 0;
-      background-color: rgba(245, 246, 248, var(--board-opacity));
-      transition: background-color 0.1s ease;
-      z-index: 0;
+    /* 頂部視窗列：空白處可拖曳移動整個視窗 */
+    .titlebar {
+      position: fixed; top: 0; left: 0; right: 0; height: 36px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 8px 0 14px;
+      background: rgba(245, 246, 248, 0.92);
+      border-bottom: 1px solid rgba(209, 213, 219, 0.45);
+      -webkit-app-region: drag;
+      z-index: 999;
     }
 
-    body.dark-theme #canvas-backdrop {
-      background-color: rgba(24, 25, 28, var(--board-opacity));
+    .titlebar-left {
+      display: flex; align-items: center; gap: 10px;
+      -webkit-app-region: no-drag;
     }
 
-    /* Infinite dot-grid layer */
-    #grid-layer {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 1;
-      opacity: calc(var(--board-opacity) * 0.9);
+    .opacity-control {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11px; font-weight: 500; color: var(--text-secondary);
     }
 
-    /* Full-viewport freehand drawing canvas */
-    #draw-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 2;
-      pointer-events: none;
+    input[type="range"] {
+      -webkit-appearance: none; width: 100px; height: 4px;
+      background: rgba(156, 163, 175, 0.45); border-radius: 999px; outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%;
+      background: #ffffff; border: 1.5px solid #4b5563; cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
     }
 
-    body.mode-pen #draw-canvas,
-    body.mode-highlighter #draw-canvas,
-    body.mode-eraser #draw-canvas {
-      pointer-events: auto;
-      cursor: crosshair;
+    /* 右上角：最小化、最大化、關閉按鈕 */
+    .win-controls {
+      display: flex; align-items: center; gap: 4px;
+      -webkit-app-region: no-drag;
     }
+    .win-btn {
+      width: 30px; height: 26px; border: none; background: transparent;
+      color: #4b5563; border-radius: 6px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, color 0.15s;
+    }
+    .win-btn:hover { background: rgba(0, 0, 0, 0.07); color: #111827; }
+    .win-btn.close:hover { background: #ef4444; color: #ffffff; }
 
-    /* Infinite canvas viewport & world container */
     #viewport {
-      position: fixed;
-      inset: 0;
-      z-index: 3;
-      overflow: hidden;
+      position: relative; width: 100%; height: 100%;
+      background-image: radial-gradient(var(--dot-color) 1.25px, transparent 1.25px);
+      background-size: 24px 24px;
       cursor: default;
     }
 
-    body.mode-pan #viewport,
-    body.panning #viewport,
-    body.space-pressed #viewport {
-      cursor: grab !important;
-    }
-
-    body.mode-pan #viewport:active,
-    body.panning:active #viewport {
-      cursor: grabbing !important;
-    }
-
     #world {
-      position: absolute;
-      top: 0;
-      left: 0;
+      position: absolute; top: 0; left: 0;
       transform-origin: 0 0;
-      will-change: transform;
+      width: 1px; height: 1px;
     }
 
-    /* Liquid Glass Pill Containers & Buttons */
-    .liquid-pill {
-      background: var(--glass-bg);
-      backdrop-filter: blur(22px) saturate(165%);
-      -webkit-backdrop-filter: blur(22px) saturate(165%);
-      border: 1px solid var(--glass-border);
-      box-shadow: var(--glass-shadow);
-      border-radius: 9999px;
-      color: var(--glass-text);
-      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease;
-    }
-
-    .liquid-circle-btn {
-      width: 58px;
-      height: 58px;
-      border-radius: 9999px;
-      background: var(--glass-bg);
-      backdrop-filter: blur(22px) saturate(165%);
-      -webkit-backdrop-filter: blur(22px) saturate(165%);
-      border: 1px solid var(--glass-border);
-      box-shadow: var(--glass-shadow);
-      color: var(--glass-text-active);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
-    }
-
-    .liquid-circle-btn:hover {
-      transform: translateY(-1px) scale(1.03);
-      background: rgba(255, 255, 255, 0.68);
-    }
-
-    body.dark-theme .liquid-circle-btn:hover {
-      background: rgba(255, 255, 255, 0.22);
-    }
-
-    .liquid-circle-btn:active {
-      transform: scale(0.95);
-    }
-
-    .liquid-mini-btn {
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.32);
-      border: 1px solid rgba(255, 255, 255, 0.65);
-      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.85), 0 2px 6px rgba(17, 24, 39, 0.06);
-      color: var(--glass-text-active);
-      transition: all 0.16s ease;
-      cursor: pointer;
-    }
-
-    body.dark-theme .liquid-mini-btn {
-      background: rgba(255, 255, 255, 0.10);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.24), 0 2px 6px rgba(0, 0, 0, 0.2);
-    }
-
-    .liquid-mini-btn:hover {
-      background: rgba(255, 255, 255, 0.62);
-      transform: translateY(-0.5px);
-    }
-
-    body.dark-theme .liquid-mini-btn:hover {
-      background: rgba(255, 255, 255, 0.20);
-    }
-
-    .liquid-mini-btn:active {
-      transform: scale(0.96);
-    }
-
-    /* Bottom Dock Tool Items (Vertical icon + crisp label inside Liquid Glass capsule) */
-    .dock-tool-btn {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      min-width: 68px;
-      height: 50px;
-      padding: 4px 12px;
-      border-radius: 9999px;
-      color: var(--glass-text);
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: -0.01em;
-      border: 1px solid transparent;
-      background: transparent;
-      cursor: pointer;
-      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .dock-tool-btn:hover:not(.active) {
-      color: var(--glass-text-active);
-      background: rgba(255, 255, 255, 0.22);
-    }
-
-    body.dark-theme .dock-tool-btn:hover:not(.active) {
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    .dock-tool-btn.active {
-      background: var(--glass-capsule-bg);
-      border-color: var(--glass-border);
-      box-shadow: var(--glass-capsule-shadow);
-      color: var(--glass-text-active);
-      font-weight: 600;
-    }
-
-    /* Sticky Notes & Image Cards */
-    .scratch-item {
-      position: absolute;
-      border-radius: 16px;
-      box-shadow: 0 12px 32px -8px rgba(17, 24, 39, 0.12), 0 2px 6px -1px rgba(17, 24, 39, 0.05);
-      border: 1px solid rgba(229, 231, 235, 0.9);
-      display: flex;
-      flex-direction: column;
-      transition: box-shadow 0.15s ease, border-color 0.15s ease;
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-    }
-
-    .scratch-item:hover {
-      box-shadow: 0 18px 40px -8px rgba(17, 24, 39, 0.16), 0 4px 12px -2px rgba(17, 24, 39, 0.08);
-      border-color: #d1d5db;
-    }
-
-    .scratch-item.selected {
-      outline: 2px solid #374151;
-      outline-offset: 2px;
-    }
-
-    .item-header {
-      height: 30px;
-      padding: 0 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      cursor: grab;
-      border-bottom: 1px solid rgba(229, 231, 235, 0.75);
-      border-radius: 16px 16px 0 0;
-      flex-shrink: 0;
-    }
-
-    .item-header:active {
-      cursor: grabbing;
-    }
-
-    .note-textarea {
-      width: 100%;
-      height: 100%;
-      flex: 1;
-      background: transparent;
-      border: none;
-      outline: none;
-      resize: none;
-      padding: 12px 14px;
-      font-family: inherit;
-      line-height: 1.55;
-      user-select: text;
-      -webkit-user-select: text;
-      cursor: text;
-      overflow-y: auto;
-    }
-
-    .note-textarea::placeholder {
-      opacity: 0.45;
-    }
-
-    .image-wrapper {
-      width: 100%;
-      height: calc(100% - 30px);
-      padding: 6px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      border-radius: 0 0 16px 16px;
-    }
-
-    .image-wrapper img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      border-radius: 10px;
+    #draw-canvas {
+      position: absolute; top: -5000px; left: -5000px;
+      width: 10000px; height: 10000px;
       pointer-events: none;
     }
 
-    .resize-handle {
-      position: absolute;
-      right: 2px;
-      bottom: 2px;
-      width: 18px;
-      height: 18px;
-      cursor: nwse-resize;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0.35;
-      transition: opacity 0.15s;
-      border-radius: 0 0 14px 0;
-    }
-
-    .scratch-item:hover .resize-handle {
-      opacity: 0.85;
-    }
-
-    .note-textarea::-webkit-scrollbar {
-      width: 5px;
-    }
-    .note-textarea::-webkit-scrollbar-thumb {
-      background: rgba(0, 0, 0, 0.18);
-      border-radius: 99px;
-    }
-
-    /* Opacity range slider styling */
-    input[type="range"].opacity-slider {
-      -webkit-appearance: none;
-      appearance: none;
-      height: 5px;
-      border-radius: 99px;
-      background: rgba(156, 163, 175, 0.45);
-      outline: none;
-    }
-    input[type="range"].opacity-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 15px;
-      height: 15px;
-      border-radius: 50%;
-      background: #ffffff;
-      border: 1.5px solid #4b5563;
-      cursor: pointer;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
-      transition: transform 0.1s;
-    }
-    input[type="range"].opacity-slider::-webkit-slider-thumb:hover {
-      transform: scale(1.15);
-    }
-
-    /* Drag & drop image overlay */
-    #drop-overlay {
-      position: fixed;
-      inset: 16px;
-      border: 2px dashed #6b7280;
-      background: rgba(243, 244, 246, 0.72);
-      backdrop-filter: blur(12px);
-      border-radius: 28px;
+    /* Liquid Glass Top Toolbar */
+    .top-bar {
+      position: fixed; top: 46px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 8px;
+      padding: 5px 12px; border-radius: 999px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
       z-index: 100;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
     }
-    #drop-overlay.active {
-      display: flex;
+
+    .brand {
+      display: flex; align-items: center; gap: 7px;
+      font-weight: 600; font-size: 12px;
+      padding-right: 8px; border-right: 1px solid rgba(107, 114, 128, 0.2);
+    }
+
+    .brand-icon {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 7px;
+      background: #f3f4f6; border: 1px solid #e5e7eb;
+      color: #4b5563; font-size: 10px; font-weight: 700;
+    }
+
+    .pill-btn {
+      border: 1px solid transparent; background: transparent;
+      color: var(--text-primary); font-size: 12px; font-weight: 500;
+      padding: 4px 10px; border-radius: 999px; cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .pill-btn:hover { background: rgba(255, 255, 255, 0.7); }
+    .pill-btn.active {
+      background: rgba(255, 255, 255, 0.95);
+      border-color: rgba(209, 213, 219, 0.85);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+
+    /* Liquid Glass Bottom Dock */
+    .dock-wrapper {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; z-index: 100;
+    }
+
+    .dock {
+      display: flex; align-items: center; gap: 4px;
+      padding: 5px; border-radius: 999px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .dock-item {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      width: 54px; height: 44px; border-radius: 999px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--text-secondary); cursor: pointer; transition: all 0.18s ease;
+    }
+    .dock-item svg { width: 16px; height: 16px; stroke-width: 1.75; margin-bottom: 2px; }
+    .dock-item span { font-size: 10px; font-weight: 500; }
+    .dock-item:hover { color: var(--text-primary); }
+    .dock-item.active {
+      background: rgba(255, 255, 255, 0.95);
+      color: var(--text-primary);
+      border-color: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 3px 10px rgba(31, 41, 55, 0.08), inset 0 1px 1px #fff;
+    }
+
+    .fab-add {
+      width: 52px; height: 52px; border-radius: 50%;
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      color: var(--text-primary); cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .fab-add:hover { transform: scale(1.05); background: rgba(255, 255, 255, 0.95); }
+
+    /* Sticky Notes & Pasted Images */
+    .note-card {
+      position: absolute; min-width: 180px; min-height: 120px;
+      background: #ffffff;
+      border: 1px solid #e5e7eb; border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(17, 24, 39, 0.07);
+      display: flex; flex-direction: column; overflow: hidden;
+      resize: both;
+    }
+    .note-header {
+      height: 26px; padding: 0 10px;
+      background: #f3f4f6;
+      border-bottom: 1px solid #e5e7eb;
+      display: flex; align-items: center; justify-content: space-between;
+      cursor: grab; font-size: 11px; color: #9ca3af;
+    }
+    .note-header:active { cursor: grabbing; }
+    .note-colors { display: flex; gap: 5px; }
+    .color-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      border: 1px solid rgba(0,0,0,0.15); cursor: pointer;
+    }
+    .note-del {
+      border: none; background: transparent; color: #9ca3af;
+      cursor: pointer; font-size: 13px; line-height: 1; padding: 0 2px;
+    }
+    .note-del:hover { color: #374151; }
+    .note-body {
+      flex: 1; padding: 10px 12px; outline: none; border: none;
+      background: transparent; font-size: 14px; line-height: 1.5;
+      color: #1f2937; user-select: text; overflow-y: auto;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .note-img {
+      width: 100%; height: calc(100% - 26px); object-fit: contain;
+      pointer-events: none; display: block; background: #fafafa;
+    }
+
+    .zoom-badge {
+      position: fixed; right: 14px; bottom: 16px;
+      padding: 5px 11px; border-radius: 999px; font-size: 11px; font-weight: 500;
+      background: var(--glass-bg); backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border); color: var(--text-secondary);
+      cursor: pointer; z-index: 100;
     }
   </style>
 </head>
 <body>
+  <!-- 頂部控制列：左上透明度滑桿 + 右上最小化/最大化/關閉 -->
+  <div class="titlebar">
+    <div class="titlebar-left">
+      <div class="opacity-control" title="Adjust entire window transparency (5% - 100%)">
+        <input type="range" id="opacity-slider" min="5" max="100" value="95" />
+        <span id="opacity-val">95%</span>
+      </div>
+    </div>
+    <div class="win-controls">
+      <button class="win-btn" id="min-btn" title="Minimize">
+        <svg width="11" height="11" viewBox="0 0 12 12"><line x1="2" y1="6" x2="10" y2="6" stroke="currentColor" stroke-width="1.3"/></svg>
+      </button>
+      <button class="win-btn" id="max-btn" title="Maximize / Restore">
+        <svg width="11" height="11" viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+      </button>
+      <button class="win-btn close" id="close-btn" title="Close">
+        <svg width="11" height="11" viewBox="0 0 12 12"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5" stroke="currentColor" stroke-width="1.3"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5" stroke="currentColor" stroke-width="1.3"/></svg>
+      </button>
+    </div>
+  </div>
 
-  <!-- Background Backdrop (controlled by Opacity slider) -->
-  <div id="canvas-backdrop"></div>
-
-  <!-- Infinite Dot-Grid Layer -->
-  <svg id="grid-layer" width="100%" height="100%">
-    <defs>
-      <pattern id="dot-pattern" width="32" height="32" patternUnits="userSpaceOnUse">
-        <circle id="dot-circle" cx="1.5" cy="1.5" r="1.3" fill="#d1d5db" />
-      </pattern>
-    </defs>
-    <rect width="100%" height="100%" fill="url(#dot-pattern)" />
-  </svg>
-
-  <!-- Freehand Drawing Layer -->
-  <canvas id="draw-canvas"></canvas>
-
-  <!-- Infinite Canvas Viewport & World -->
   <div id="viewport">
-    <div id="world"></div>
-  </div>
-
-  <!-- Drag & Drop Image Overlay -->
-  <div id="drop-overlay">
-    <div class="liquid-pill px-8 py-6 text-center">
-      <div class="text-2xl mb-1.5 font-semibold text-gray-800">Drop Image to Paste</div>
-      <div class="text-xs text-gray-600">Your image will be placed directly at the cursor</div>
+    <div id="world">
+      <canvas id="draw-canvas" width="10000" height="10000"></canvas>
     </div>
   </div>
 
-  <!-- Top Floating Liquid Glass Toolbar -->
-  <header id="top-bar" class="fixed top-3.5 left-1/2 -translate-x-1/2 z-40 flex flex-wrap items-center justify-center gap-2.5 max-w-[96vw]">
-    
-    <!-- Brand Pill: (    ) Infinite Scratchpad -->
-    <div class="liquid-pill flex items-center gap-2.5 px-3.5 py-2 select-none" title="Infinite Scratchpad">
-      <div class="w-7 h-7 rounded-full bg-white/70 border border-white/90 flex items-center justify-center shrink-0 shadow-2xs">
-        <svg class="w-4 h-4" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M32 34 C14 52, 14 76, 32 94" stroke="#6B7280" stroke-width="11" stroke-linecap="round"/>
-          <path d="M96 34 C114 52, 114 76, 96 94" stroke="#6B7280" stroke-width="11" stroke-linecap="round"/>
-        </svg>
-      </div>
-      <span class="font-semibold text-xs sm:text-sm tracking-tight">Infinite Scratchpad</span>
+  <!-- Top Liquid Glass Toolbar -->
+  <div class="top-bar">
+    <div class="brand">
+      <span class="brand-icon">( &nbsp; )</span>
+      <span>Infinite Scratchpad</span>
     </div>
-
-    <!-- Main Controls Liquid Glass Pill -->
-    <div class="liquid-pill flex items-center gap-1.5 px-2.5 py-1.5">
-      <!-- Paste Clipboard Button -->
-      <button id="btn-paste-clip" title="Paste image or text from clipboard (Ctrl+V)" class="liquid-mini-btn flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium">
-        <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-        <span class="hidden sm:inline">Paste</span>
-      </button>
-
-      <!-- Window Opacity Control -->
-      <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-white/25 border border-white/50" title="Adjust canvas and note opacity (10%–100%)">
-        <svg class="w-3.5 h-3.5 opacity-75 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-        </svg>
-        <span class="text-[11px] font-medium opacity-80 hidden md:inline">Opacity</span>
-        <input id="opacity-slider" type="range" min="10" max="100" value="96" class="opacity-slider w-16 sm:w-22" />
-        <span id="opacity-label" class="text-[11px] font-mono font-semibold w-8 text-right">96%</span>
-      </div>
-
-      <!-- Light / Dark Gray Theme Toggle -->
-      <button id="btn-theme" title="Toggle Light / Dark Gray Backdrop" class="liquid-mini-btn p-1.5">
-        <svg id="icon-moon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
-        <svg id="icon-sun" class="w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-      </button>
-
-      <!-- Always-on-Top Floating Window (PiP) -->
-      <button id="btn-pip" title="Open Always-on-Top Floating Window (Picture-in-Picture)" class="liquid-mini-btn flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium">
-        <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-        <span class="hidden lg:inline">Float Window</span>
-      </button>
-
-      <!-- More Menu (Grid, Export, Import, Help, Clear) -->
-      <div class="relative">
-        <button id="btn-more" title="More Actions & Backup" class="liquid-mini-btn p-1.5">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6h.01M12 12h.01M12 18h.01"/></svg>
-        </button>
-        <div id="more-menu" class="hidden absolute right-0 mt-2.5 w-52 rounded-2xl bg-white/95 backdrop-blur-xl shadow-2xl border border-gray-200/90 py-1.5 z-50 text-xs text-gray-700">
-          <button id="btn-toggle-grid" class="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center justify-between cursor-pointer">
-            <span>Dot Grid</span>
-            <span id="grid-status" class="font-semibold text-gray-900">On</span>
-          </button>
-          <button id="btn-export" class="w-full text-left px-4 py-2 hover:bg-gray-100 cursor-pointer">
-            Export JSON Backup
-          </button>
-          <label class="w-full text-left px-4 py-2 hover:bg-gray-100 block cursor-pointer">
-            Import JSON Backup
-            <input id="input-import" type="file" accept=".json" class="hidden" />
-          </label>
-          <button id="btn-help" class="w-full text-left px-4 py-2 hover:bg-gray-100 cursor-pointer">
-            Shortcuts & Window Tips
-          </button>
-          <div class="my-1 border-t border-gray-200"></div>
-          <button id="btn-clear-all" class="w-full text-left px-4 py-2 hover:bg-gray-100 text-gray-900 font-semibold cursor-pointer">
-            Clear Canvas
-          </button>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <!-- Sub-dock for Pen / Highlighter / Eraser Stroke Options -->
-  <div id="pen-options" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-40 liquid-pill items-center gap-1.5 px-3.5 py-1.5">
-    <button data-color="#1f2937" class="pen-color w-5 h-5 rounded-full bg-gray-800 ring-2 ring-offset-1 ring-gray-800 cursor-pointer" title="Charcoal Ink"></button>
-    <button data-color="#6b7280" class="pen-color w-5 h-5 rounded-full bg-gray-500 cursor-pointer" title="Slate Gray"></button>
-    <button data-color="#9ca3af" class="pen-color w-5 h-5 rounded-full bg-gray-400 cursor-pointer" title="Silver Gray"></button>
-    <button data-color="#ffffff" class="pen-color w-5 h-5 rounded-full bg-white border border-gray-300 cursor-pointer" title="Pure White"></button>
-    <button data-color="#475569" class="pen-color w-5 h-5 rounded-full bg-slate-600 cursor-pointer" title="Iron Gray"></button>
-    <div class="h-4 w-px bg-gray-400/35 mx-1"></div>
-    <button data-width="2" class="pen-width px-2 py-0.5 text-[11px] rounded-full bg-white/75 text-gray-900 font-semibold shadow-2xs cursor-pointer">Fine</button>
-    <button data-width="5" class="pen-width px-2 py-0.5 text-[11px] rounded-full opacity-80 hover:opacity-100 cursor-pointer">Medium</button>
-    <button data-width="9" class="pen-width px-2 py-0.5 text-[11px] rounded-full opacity-80 hover:opacity-100 cursor-pointer">Bold</button>
-    <div class="h-4 w-px bg-gray-400/35 mx-1"></div>
-    <button id="btn-undo-stroke" title="Undo Stroke (Ctrl+Z)" class="p-1 rounded-full hover:bg-white/40 cursor-pointer">
-      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
-    </button>
-    <button id="btn-redo-stroke" title="Redo Stroke (Ctrl+Y)" class="p-1 rounded-full hover:bg-white/40 cursor-pointer">
-      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a8 8 0 00-8 8v2m18-10l-6 6m6-6l-6-6"/></svg>
-    </button>
-    <button id="btn-clear-strokes" title="Clear All Ink Strokes" class="px-2 py-0.5 text-[11px] rounded-full hover:bg-white/40 font-medium cursor-pointer">Clear Ink</button>
+    <button class="pill-btn active" id="pin-btn" title="Keep window above Revit">Pin Top</button>
+    <button class="pill-btn" id="undo-btn">Undo</button>
+    <button class="pill-btn" id="clear-ink-btn">Clear Ink</button>
   </div>
 
-  <!-- Bottom Center Liquid Glass Pill Dock + Detached Circular Quick-Add Button -->
-  <div id="bottom-dock" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3">
-    <!-- Main Liquid Glass Pill Dock -->
-    <nav class="liquid-pill flex items-center gap-1 p-1.5" aria-label="Canvas Tools">
-      <!-- Select Tool -->
-      <button data-tool="select" class="dock-tool-btn active" title="Select & Move Items (V)">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M5.5 3.5l13 8.5-6 1.5-2.5 5.5-4.5-15.5z"/>
-        </svg>
+  <!-- Bottom Liquid Glass Dock -->
+  <div class="dock-wrapper">
+    <div class="dock">
+      <button class="dock-item active" data-tool="select">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 4l7 17 2.5-6.5L20 12 4 4z"/></svg>
         <span>Select</span>
       </button>
-
-      <!-- Pen Tool -->
-      <button data-tool="pen" class="dock-tool-btn" title="Freehand Pen (P)">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z"/>
-        </svg>
+      <button class="dock-item" data-tool="pen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
         <span>Pen</span>
       </button>
-
-      <!-- Highlighter Tool -->
-      <button data-tool="highlighter" class="dock-tool-btn" title="Translucent Highlighter (H)">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4 2.245 4.5 4.5 0 008.4-2.245c0-.399-.078-.78-.22-1.128zm0 0a15.998 15.998 0 003.388-1.62m-5.043-.025a15.994 15.994 0 011.622-3.395m3.42 3.42a15.995 15.995 0 004.764-4.648l3.876-5.814a1.151 1.151 0 00-1.597-1.597L14.146 6.32a15.996 15.996 0 00-4.649 4.763m3.42 3.42a6.776 6.776 0 00-3.42-3.42"/>
-        </svg>
+      <button class="dock-item" data-tool="marker">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 11l-6 6v3h9l3-3"/><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
         <span>Marker</span>
       </button>
-
-      <!-- Eraser Tool -->
-      <button data-tool="eraser" class="dock-tool-btn" title="Erase Ink Strokes (E)">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10M5.5 14.5l7.5-7.5a2.12 2.12 0 013 0l3 3a2.12 2.12 0 010 3L11.5 20.5a2.12 2.12 0 01-3 0l-3-3a2.12 2.12 0 010-3z"/>
-        </svg>
+      <button class="dock-item" data-tool="eraser">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 20H7L3 16c-.6-.6-.6-1.5 0-2.1l10-10c.6-.6 1.5-.6 2.1 0l6 6c.6.6.6 1.5 0 2.1L13 20"/></svg>
         <span>Eraser</span>
       </button>
-
-      <!-- Pan Tool -->
-      <button data-tool="pan" class="dock-tool-btn" title="Pan Infinite Canvas (M or Space+Drag)">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V6.5a1.5 1.5 0 013 0v4m0-4V5a1.5 1.5 0 013 0v5.5m0-4V6a1.5 1.5 0 013 0v5.5m0-3a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-2a6 6 0 01-5.2-3l-2.1-3.6a1.5 1.5 0 012.6-1.5l1.2 2"/>
-        </svg>
+      <button class="dock-item" data-tool="pan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M19 9l3 3-3 3M9 19l3 3 3-3M2 12h20M12 2v20"/></svg>
         <span>Pan</span>
       </button>
-    </nav>
+    </div>
 
-    <!-- Detached Circular Liquid Glass Action Button (Quick Add Sticky Note) -->
-    <button id="btn-add-note" class="liquid-circle-btn shrink-0" title="New Sticky Note (Shortcut N or Double-Click Canvas)">
-      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+    <button class="fab-add" id="add-note-btn" title="Add Sticky Note">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
       </svg>
     </button>
   </div>
 
-  <!-- Bottom-Right Zoom & Coordinate Liquid Pill -->
-  <div id="zoom-hud" class="fixed bottom-4 right-4 z-40 hidden sm:flex items-center gap-1 px-3 py-1.5 liquid-pill text-xs">
-    <span id="coord-indicator" class="font-mono text-[11px] opacity-65 mr-1">0, 0</span>
-    <button id="btn-zoom-out" class="w-6 h-6 rounded-full hover:bg-white/40 font-bold cursor-pointer" title="Zoom Out (-)">−</button>
-    <button id="btn-zoom-reset" class="px-2 h-6 rounded-full hover:bg-white/40 font-mono font-semibold cursor-pointer" title="Reset View to 100%">100%</button>
-    <button id="btn-zoom-in" class="w-6 h-6 rounded-full hover:bg-white/40 font-bold cursor-pointer" title="Zoom In (+)">+</button>
-  </div>
-
-  <!-- Bottom-Left Subtle Shortcut Hint Pill -->
-  <div id="hint-badge" class="fixed bottom-4 left-4 z-30 hidden xl:flex items-center gap-2 px-3.5 py-1.5 liquid-pill text-[11px]">
-    <span>Double-click to add note</span>
-    <span>·</span>
-    <span><kbd class="px-1.5 py-0.5 bg-white/50 rounded-full font-mono text-[10px]">Ctrl+V</kbd> paste image/text</span>
-    <span>·</span>
-    <span><kbd class="px-1.5 py-0.5 bg-white/50 rounded-full font-mono text-[10px]">Space</kbd>+drag to pan</span>
-  </div>
-
-  <!-- Non-blocking Toast Notification -->
-  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-gray-900/90 text-white text-xs sm:text-sm font-medium shadow-lg pointer-events-none opacity-0 transition-opacity duration-200 backdrop-blur-md"></div>
-
-  <!-- Shortcuts & Window Transparency Modal -->
-  <div id="help-modal" class="hidden fixed inset-0 z-50 bg-black/30 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white/95 backdrop-blur-xl rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 text-gray-800">
-      <div class="flex items-center justify-between mb-3">
-        <div class="flex items-center gap-2">
-          <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#F5F6F8] border border-gray-200 text-xs font-bold text-gray-500">( &nbsp; )</span>
-          <h2 class="text-lg font-bold text-gray-900">Infinite Scratchpad Tips</h2>
-        </div>
-        <button id="btn-close-help" class="w-7 h-7 rounded-full hover:bg-gray-100 text-gray-500 cursor-pointer">✕</button>
-      </div>
-      <div class="space-y-3 text-sm text-gray-600 leading-relaxed">
-        <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-200">
-          <p class="font-semibold text-gray-900 mb-1">Always-on-Top & See-Through Desktop Overlay</p>
-          <ul class="list-disc pl-5 space-y-1 text-xs text-gray-600">
-            <li><strong>Float Window (PiP):</strong> Click <strong>Float Window</strong> in the top pill to pop this board out into an always-on-top mini window (Chrome / Edge desktop).</li>
-            <li><strong>Windows PowerToys:</strong> Press <kbd class="px-1.5 py-0.5 bg-white rounded border border-gray-300">Win + Ctrl + T</kbd> to pin any browser window above CAD, PDF, or code editors.</li>
-            <li><strong>Canvas Opacity:</strong> Lower the <strong>Opacity</strong> slider (e.g., 35%–60%) to trace or reference underlying windows effortlessly.</li>
-          </ul>
-        </div>
-        <div class="grid grid-cols-2 gap-2.5 text-xs">
-          <div class="p-3 rounded-2xl bg-gray-100/80 border border-gray-200/70">
-            <div class="font-bold text-gray-800 mb-1">Infinite Navigation</div>
-            <div>• Double-click canvas: New sticky note</div>
-            <div>• Wheel: Scroll / <kbd>Ctrl+Wheel</kbd>: Zoom</div>
-            <div>• <kbd>Space</kbd>+Drag or Middle-click: Pan</div>
-          </div>
-          <div class="p-3 rounded-2xl bg-gray-100/80 border border-gray-200/70">
-            <div class="font-bold text-gray-800 mb-1">Quick Paste & Ink</div>
-            <div>• <kbd>Ctrl+V</kbd>: Paste screenshots or text</div>
-            <div>• Drag & drop image files onto board</div>
-            <div>• Shortcuts: <kbd>V</kbd> Select <kbd>P</kbd> Pen <kbd>H</kbd> Marker</div>
-          </div>
-        </div>
-      </div>
-      <div class="mt-5 flex justify-end">
-        <button id="btn-ok-help" class="px-5 py-2 rounded-full bg-gray-900 hover:bg-black text-white text-xs font-semibold cursor-pointer">Got it</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Custom Clear Canvas Confirmation Modal -->
-  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/30 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white/95 backdrop-blur-xl rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-gray-200 text-gray-800">
-      <h3 class="text-base font-bold text-gray-900 mb-1.5">Clear the entire canvas?</h3>
-      <p class="text-xs text-gray-500 mb-4">This will permanently remove all sticky notes, pasted images, and ink strokes. Consider exporting a JSON backup first.</p>
-      <div class="flex justify-end gap-2">
-        <button id="btn-cancel-clear" class="px-4 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-medium cursor-pointer">Cancel</button>
-        <button id="btn-confirm-clear" class="px-4 py-1.5 rounded-full bg-gray-900 hover:bg-black text-white text-xs font-semibold cursor-pointer">Clear All</button>
-      </div>
-    </div>
-  </div>
+  <div class="zoom-badge" id="zoom-reset" title="Reset view">100%</div>
 
   <script>
-    /**
-     * Infinite Scratchpad Core Logic (Monochrome Gray & White + Liquid Glass UI)
-     */
-    (function () {
-      const STORAGE_KEY = 'infinite_scratchpad_v1';
+    // 直接取得 Electron ipcRenderer
+    let ipc = null;
+    try {
+      ipc = window.require('electron').ipcRenderer;
+    } catch (e) {}
 
-      // Monochrome Gray & White sticky note swatches
-      const NOTE_THEMES = {
-        pureWhite:  { name: 'Pure White',   bg: '255, 255, 255', header: '249, 250, 251', text: '#1f2937' },
-        offWhite:   { name: 'Snow White',   bg: '249, 250, 251', header: '243, 244, 246', text: '#1f2937' },
-        mistGray:   { name: 'Mist Gray',    bg: '243, 244, 246', header: '229, 231, 235', text: '#1f2937' },
-        coolSilver: { name: 'Cool Silver',  bg: '229, 231, 235', header: '209, 213, 219', text: '#111827' },
-        slateTint:  { name: 'Soft Slate',   bg: '209, 213, 219', header: '156, 163, 175', text: '#111827' },
-        frosted:    { name: 'Frosted Glass',bg: '255, 255, 255', header: '243, 244, 246', text: '#1f2937', alphaFactor: 0.55 }
-      };
+    const viewport = document.getElementById('viewport');
+    const world = document.getElementById('world');
+    const canvas = document.getElementById('draw-canvas');
+    const ctx = canvas.getContext('2d');
 
-      // Application State
-      let state = {
-        viewport: { x: 0, y: 0, zoom: 1 },
-        opacity: 0.96,
-        darkTheme: false,
-        showGrid: true,
-        items: [],   // { id, type: 'note'|'image', x, y, w, h, content, theme, fontSize, zIndex }
-        strokes: []  // { id, tool: 'pen'|'highlighter', color, width, points: [{x, y}] }
-      };
+    let scale = 1, panX = window.innerWidth / 2, panY = window.innerHeight / 2;
+    let currentTool = 'select';
+    let isPanning = false, spacePressed = false, startPan = { x: 0, y: 0 };
+    let isDrawing = false, lastPt = null;
+    let inkHistory = [];
+    let isPinned = true;
 
-      // Interaction variables
-      let currentTool = 'select'; // 'select' | 'pen' | 'highlighter' | 'eraser' | 'pan'
-      let penColor = '#1f2937';
-      let penWidth = 2;
-      let redoStrokes = [];
-      let isPanning = false;
-      let spacePressed = false;
-      let panStart = { x: 0, y: 0 };
-      let lastMousePos = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-      let topZIndex = 10;
-      let selectedItemId = null;
-      let activeStroke = null;
-      let isErasing = false;
-      let saveTimeout = null;
+    const NOTE_COLORS = ['#ffffff', '#f9fafb', '#f3f4f6', '#e5e7eb', '#d1d5db'];
 
-      // DOM References
-      const viewportEl = document.getElementById('viewport');
-      const worldEl = document.getElementById('world');
-      const drawCanvas = document.getElementById('draw-canvas');
-      const drawCtx = drawCanvas.getContext('2d');
-      const gridLayer = document.getElementById('grid-layer');
-      const dotPattern = document.getElementById('dot-pattern');
-      const dotCircle = document.getElementById('dot-circle');
-      const opacitySlider = document.getElementById('opacity-slider');
-      const opacityLabel = document.getElementById('opacity-label');
-      const coordIndicator = document.getElementById('coord-indicator');
-      const zoomResetBtn = document.getElementById('btn-zoom-reset');
-      const toastEl = document.getElementById('toast');
-      const dropOverlay = document.getElementById('drop-overlay');
+    function updateTransform() {
+      world.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+      viewport.style.backgroundPosition = `${panX}px ${panY}px`;
+      viewport.style.backgroundSize = `${24 * scale}px ${24 * scale}px`;
+      document.getElementById('zoom-reset').textContent = `${Math.round(scale * 100)}%`;
+    }
+    updateTransform();
 
-      // Show toast message
-      let toastTimer = null;
-      function showToast(msg) {
-        toastEl.textContent = msg;
-        toastEl.style.opacity = '1';
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          toastEl.style.opacity = '0';
-        }, 2200);
+    // 右上角：最小化、最大化、關閉視窗
+    document.getElementById('min-btn').addEventListener('click', () => {
+      if (ipc) ipc.send('window-control', 'minimize');
+    });
+    document.getElementById('max-btn').addEventListener('click', () => {
+      if (ipc) ipc.send('window-control', 'maximize');
+    });
+    document.getElementById('close-btn').addEventListener('click', () => {
+      if (ipc) ipc.send('window-control', 'close');
+      else window.close();
+    });
+
+    // 整張視窗（包含所有按鈕、邊框、便條紙）同步透明度調整 (5% ~ 100%)
+    const opacitySlider = document.getElementById('opacity-slider');
+    const opacityVal = document.getElementById('opacity-val');
+    opacitySlider.addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      opacityVal.textContent = `${pct}%`;
+      if (ipc) {
+        ipc.send('set-window-opacity', pct / 100);
+      } else {
+        document.documentElement.style.opacity = pct / 100;
       }
+    });
 
-      // Coordinate conversions: Screen <-> World
-      function screenToWorld(sx, sy) {
-        return {
-          x: (sx - state.viewport.x) / state.viewport.zoom,
-          y: (sy - state.viewport.y) / state.viewport.zoom
-        };
+    // Pin Top 切換
+    const pinBtn = document.getElementById('pin-btn');
+    pinBtn.addEventListener('click', () => {
+      isPinned = !isPinned;
+      pinBtn.classList.toggle('active', isPinned);
+      if (ipc) ipc.send('toggle-always-on-top', isPinned);
+    });
+
+    // 工具切換
+    document.querySelectorAll('.dock-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.dock-item').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTool = btn.dataset.tool;
+        viewport.style.cursor = currentTool === 'pan' ? 'grab' : (currentTool === 'select' ? 'default' : 'crosshair');
+      });
+    });
+
+    // 無限畫布平移與縮放
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) {
+        const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
+        const newScale = Math.min(4, Math.max(0.2, scale * zoomFactor));
+        panX = e.clientX - (e.clientX - panX) * (newScale / scale);
+        panY = e.clientY - (e.clientY - panY) * (newScale / scale);
+        scale = newScale;
+      } else {
+        panX -= e.deltaX;
+        panY -= e.deltaY;
       }
-
-      // Update infinite world transform, dot grid & drawing canvas
-      function updateTransform() {
-        const { x, y, zoom } = state.viewport;
-        worldEl.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
-
-        const gridSize = 32 * zoom;
-        dotPattern.setAttribute('width', gridSize);
-        dotPattern.setAttribute('height', gridSize);
-        dotPattern.setAttribute('x', x % gridSize);
-        dotPattern.setAttribute('y', y % gridSize);
-        dotCircle.setAttribute('r', Math.max(0.8, 1.3 * Math.min(zoom, 1.5)));
-
-        zoomResetBtn.textContent = `${Math.round(zoom * 100)}%`;
-        const centerWorld = screenToWorld(window.innerWidth / 2, window.innerHeight / 2);
-        coordIndicator.textContent = `${Math.round(centerWorld.x)}, ${Math.round(centerWorld.y)}`;
-
-        renderStrokes();
-      }
-
-      // Apply Opacity setting
-      function applyOpacity(val) {
-        state.opacity = val;
-        document.documentElement.style.setProperty('--board-opacity', val);
-        const pct = Math.round(val * 100);
-        opacitySlider.value = pct;
-        opacityLabel.textContent = `${pct}%`;
-
-        document.querySelectorAll('.scratch-item').forEach(card => {
-          const id = card.dataset.id;
-          const item = state.items.find(i => i.id === id);
-          if (item) applyCardAppearance(card, item);
-        });
-      }
-
-      // Apply card monochrome theme & opacity
-      function applyCardAppearance(cardEl, item) {
-        const theme = NOTE_THEMES[item.theme] || NOTE_THEMES.pureWhite;
-        const alphaFactor = theme.alphaFactor || 1;
-        const cardAlpha = Math.max(0.2, Math.min(1, state.opacity * alphaFactor + 0.04));
-
-        cardEl.style.backgroundColor = `rgba(${theme.bg}, ${cardAlpha})`;
-        const header = cardEl.querySelector('.item-header');
-        if (header) {
-          header.style.backgroundColor = `rgba(${theme.header}, ${Math.min(1, cardAlpha + 0.05)})`;
-        }
-        const textarea = cardEl.querySelector('.note-textarea');
-        if (textarea) {
-          textarea.style.color = theme.text;
-          textarea.style.fontSize = `${item.fontSize || 15}px`;
-        }
-      }
-
-      // Apply Light / Dark Gray theme
-      function applyTheme(isDark) {
-        state.darkTheme = isDark;
-        document.body.classList.toggle('dark-theme', isDark);
-        document.getElementById('icon-moon').classList.toggle('hidden', isDark);
-        document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
-        dotCircle.setAttribute('fill', isDark ? '#3f3f46' : '#d1d5db');
-        renderStrokes();
-      }
-
-      // Render a single sticky note or image card
-      function renderItem(item) {
-        const existing = worldEl.querySelector(`.scratch-item[data-id="${item.id}"]`);
-        if (existing) existing.remove();
-
-        const card = document.createElement('div');
-        card.className = 'scratch-item';
-        card.dataset.id = item.id;
-        card.style.left = `${item.x}px`;
-        card.style.top = `${item.y}px`;
-        card.style.width = `${item.w}px`;
-        card.style.height = `${item.h}px`;
-        card.style.zIndex = item.zIndex || 10;
-
-        // Top Drag & Action Header
-        const header = document.createElement('div');
-        header.className = 'item-header';
-
-        const leftControls = document.createElement('div');
-        leftControls.className = 'flex items-center gap-1';
-
-        if (item.type === 'note') {
-          Object.keys(NOTE_THEMES).forEach(themeKey => {
-            const t = NOTE_THEMES[themeKey];
-            const dot = document.createElement('button');
-            dot.className = 'w-3.5 h-3.5 rounded-full border border-gray-400/50 hover:scale-125 transition cursor-pointer';
-            dot.style.backgroundColor = themeKey === 'frosted' ? 'rgba(255,255,255,0.65)' : `rgb(${t.header})`;
-            dot.title = `Color: ${t.name}`;
-            dot.addEventListener('pointerdown', e => e.stopPropagation());
-            dot.addEventListener('click', () => {
-              item.theme = themeKey;
-              applyCardAppearance(card, item);
-              scheduleSave();
-            });
-            leftControls.appendChild(dot);
-          });
-        } else {
-          const badge = document.createElement('span');
-          badge.className = 'text-[10px] font-semibold text-gray-500 px-1.5';
-          badge.textContent = 'IMAGE';
-          leftControls.appendChild(badge);
-        }
-
-        const rightControls = document.createElement('div');
-        rightControls.className = 'flex items-center gap-1';
-
-        if (item.type === 'note') {
-          const fontBtn = document.createElement('button');
-          fontBtn.className = 'text-[11px] font-bold text-gray-600 hover:bg-black/5 px-1.5 py-0.5 rounded cursor-pointer';
-          fontBtn.textContent = 'A±';
-          fontBtn.title = 'Cycle Font Size';
-          fontBtn.addEventListener('pointerdown', e => e.stopPropagation());
-          fontBtn.addEventListener('click', () => {
-            const sizes = [13, 15, 18, 22, 28];
-            const idx = sizes.indexOf(item.fontSize || 15);
-            item.fontSize = sizes[(idx + 1) % sizes.length];
-            applyCardAppearance(card, item);
-            scheduleSave();
-          });
-          rightControls.appendChild(fontBtn);
-        }
-
-        const delBtn = document.createElement('button');
-        delBtn.className = 'text-gray-500 hover:text-gray-900 hover:bg-black/5 w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer';
-        delBtn.innerHTML = '✕';
-        delBtn.title = 'Delete Card';
-        delBtn.addEventListener('pointerdown', e => e.stopPropagation());
-        delBtn.addEventListener('click', () => {
-          state.items = state.items.filter(i => i.id !== item.id);
-          card.remove();
-          scheduleSave();
-        });
-        rightControls.appendChild(delBtn);
-
-        header.appendChild(leftControls);
-        header.appendChild(rightControls);
-        card.appendChild(header);
-
-        // Card Body Content
-        if (item.type === 'note') {
-          const textarea = document.createElement('textarea');
-          textarea.className = 'note-textarea';
-          textarea.placeholder = 'Write anything here...';
-          textarea.value = item.content || '';
-          textarea.addEventListener('pointerdown', e => {
-            e.stopPropagation();
-            bringToFront(item, card);
-          });
-          textarea.addEventListener('input', () => {
-            item.content = textarea.value;
-            scheduleSave();
-          });
-          card.appendChild(textarea);
-        } else if (item.type === 'image') {
-          const wrapper = document.createElement('div');
-          wrapper.className = 'image-wrapper';
-          const img = document.createElement('img');
-          img.src = item.content;
-          img.alt = 'Pasted image';
-          wrapper.appendChild(img);
-          card.appendChild(wrapper);
-        }
-
-        // Bottom-Right Resize Handle
-        const resizeHandle = document.createElement('div');
-        resizeHandle.className = 'resize-handle';
-        resizeHandle.innerHTML = `<svg class="w-3 h-3 text-gray-500" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 5L5 11M11 9L9 11"/></svg>`;
-        card.appendChild(resizeHandle);
-
-        // Dragging Logic
-        header.addEventListener('pointerdown', (e) => {
-          if (e.button !== 0 || spacePressed || currentTool === 'pan') return;
-          e.stopPropagation();
-          bringToFront(item, card);
-          const startX = e.clientX;
-          const startY = e.clientY;
-          const origX = item.x;
-          const origY = item.y;
-
-          header.setPointerCapture(e.pointerId);
-          const onMove = (ev) => {
-            const dx = (ev.clientX - startX) / state.viewport.zoom;
-            const dy = (ev.clientY - startY) / state.viewport.zoom;
-            item.x = origX + dx;
-            item.y = origY + dy;
-            card.style.left = `${item.x}px`;
-            card.style.top = `${item.y}px`;
-          };
-          const onUp = () => {
-            header.releasePointerCapture(e.pointerId);
-            header.removeEventListener('pointermove', onMove);
-            header.removeEventListener('pointerup', onUp);
-            scheduleSave();
-          };
-          header.addEventListener('pointermove', onMove);
-          header.addEventListener('pointerup', onUp);
-        });
-
-        // Resizing Logic
-        resizeHandle.addEventListener('pointerdown', (e) => {
-          if (e.button !== 0) return;
-          e.stopPropagation();
-          bringToFront(item, card);
-          const startX = e.clientX;
-          const startY = e.clientY;
-          const origW = item.w;
-          const origH = item.h;
-
-          resizeHandle.setPointerCapture(e.pointerId);
-          const onMove = (ev) => {
-            const dw = (ev.clientX - startX) / state.viewport.zoom;
-            const dh = (ev.clientY - startY) / state.viewport.zoom;
-            item.w = Math.max(150, origW + dw);
-            item.h = Math.max(100, origH + dh);
-            card.style.width = `${item.w}px`;
-            card.style.height = `${item.h}px`;
-          };
-          const onUp = () => {
-            resizeHandle.releasePointerCapture(e.pointerId);
-            resizeHandle.removeEventListener('pointermove', onMove);
-            resizeHandle.removeEventListener('pointerup', onUp);
-            scheduleSave();
-          };
-          resizeHandle.addEventListener('pointermove', onMove);
-          resizeHandle.addEventListener('pointerup', onUp);
-        });
-
-        card.addEventListener('pointerdown', () => bringToFront(item, card));
-
-        applyCardAppearance(card, item);
-        worldEl.appendChild(card);
-        return card;
-      }
-
-      function bringToFront(item, cardEl) {
-        topZIndex += 1;
-        item.zIndex = topZIndex;
-        cardEl.style.zIndex = topZIndex;
-        document.querySelectorAll('.scratch-item').forEach(el => el.classList.remove('selected'));
-        cardEl.classList.add('selected');
-        selectedItemId = item.id;
-      }
-
-      // Create Sticky Note
-      function createNote(worldX, worldY, initialText = '', themeKey = 'pureWhite') {
-        topZIndex += 1;
-        const item = {
-          id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          type: 'note',
-          x: worldX,
-          y: worldY,
-          w: 260,
-          h: 210,
-          content: initialText,
-          theme: themeKey,
-          fontSize: 15,
-          zIndex: topZIndex
-        };
-        state.items.push(item);
-        const card = renderItem(item);
-        bringToFront(item, card);
-        setTimeout(() => {
-          const ta = card.querySelector('textarea');
-          if (ta) ta.focus();
-        }, 20);
-        scheduleSave();
-        return item;
-      }
-
-      // Create Image Card
-      function createImageItem(worldX, worldY, dataUrl) {
-        const tempImg = new Image();
-        tempImg.onload = () => {
-          let w = tempImg.naturalWidth || 320;
-          let h = tempImg.naturalHeight || 240;
-          const maxSide = 460;
-          if (w > maxSide || h > maxSide) {
-            const ratio = Math.min(maxSide / w, maxSide / h);
-            w = Math.round(w * ratio);
-            h = Math.round(h * ratio);
-          }
-          h += 34;
-
-          topZIndex += 1;
-          const item = {
-            id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-            type: 'image',
-            x: worldX - w / 2,
-            y: worldY - h / 2,
-            w: Math.max(180, w),
-            h: Math.max(140, h),
-            content: dataUrl,
-            theme: 'pureWhite',
-            zIndex: topZIndex
-          };
-          state.items.push(item);
-          const card = renderItem(item);
-          bringToFront(item, card);
-          scheduleSave();
-          showToast('Image pasted onto canvas');
-        };
-        tempImg.src = dataUrl;
-      }
-
-      // Freehand Drawing Canvas Rendering
-      function resizeDrawCanvas() {
-        const dpr = window.devicePixelRatio || 1;
-        drawCanvas.width = window.innerWidth * dpr;
-        drawCanvas.height = window.innerHeight * dpr;
-        drawCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        renderStrokes();
-      }
-
-      function renderStrokes() {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        drawCtx.clearRect(0, 0, w, h);
-
-        const { x: vx, y: vy, zoom } = state.viewport;
-        drawCtx.save();
-        drawCtx.translate(vx, vy);
-        drawCtx.scale(zoom, zoom);
-
-        const allStrokes = activeStroke ? [...state.strokes, activeStroke] : state.strokes;
-        for (const stroke of allStrokes) {
-          if (!stroke.points || stroke.points.length < 1) continue;
-          drawCtx.save();
-          drawCtx.lineCap = 'round';
-          drawCtx.lineJoin = 'round';
-
-          let strokeColor = stroke.color;
-          if (state.darkTheme && strokeColor === '#1f2937') {
-            strokeColor = '#f3f4f6';
-          }
-
-          if (stroke.tool === 'highlighter') {
-            drawCtx.globalAlpha = 0.28;
-            drawCtx.strokeStyle = strokeColor;
-            drawCtx.lineWidth = stroke.width * 3.5;
-          } else {
-            drawCtx.globalAlpha = 0.92;
-            drawCtx.strokeStyle = strokeColor;
-            drawCtx.lineWidth = stroke.width;
-          }
-
-          drawCtx.beginPath();
-          const pts = stroke.points;
-          drawCtx.moveTo(pts[0].x, pts[0].y);
-          if (pts.length === 1) {
-            drawCtx.lineTo(pts[0].x + 0.1, pts[0].y + 0.1);
-          } else {
-            for (let i = 1; i < pts.length; i++) {
-              drawCtx.lineTo(pts[i].x, pts[i].y);
-            }
-          }
-          drawCtx.stroke();
-          drawCtx.restore();
-        }
-        drawCtx.restore();
-      }
-
-      // Erase strokes near cursor
-      function eraseAtWorldPoint(wx, wy) {
-        const threshold = 16 / state.viewport.zoom;
-        const beforeCount = state.strokes.length;
-        state.strokes = state.strokes.filter(stroke => {
-          return !stroke.points.some(pt => Math.hypot(pt.x - wx, pt.y - wy) < threshold);
-        });
-        if (state.strokes.length !== beforeCount) {
-          renderStrokes();
-          scheduleSave();
-        }
-      }
-
-      // Drawing Events
-      drawCanvas.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0 || spacePressed) return;
-        const wp = screenToWorld(e.clientX, e.clientY);
-
-        if (currentTool === 'eraser') {
-          isErasing = true;
-          drawCanvas.setPointerCapture(e.pointerId);
-          eraseAtWorldPoint(wp.x, wp.y);
-          return;
-        }
-
-        if (currentTool === 'pen' || currentTool === 'highlighter') {
-          drawCanvas.setPointerCapture(e.pointerId);
-          activeStroke = {
-            id: 'stroke_' + Date.now(),
-            tool: currentTool,
-            color: penColor,
-            width: penWidth,
-            points: [wp]
-          };
-          redoStrokes = [];
-          renderStrokes();
-        }
-      });
-
-      drawCanvas.addEventListener('pointermove', (e) => {
-        lastMousePos = { x: e.clientX, y: e.clientY };
-        const wp = screenToWorld(e.clientX, e.clientY);
-
-        if (isErasing && currentTool === 'eraser') {
-          eraseAtWorldPoint(wp.x, wp.y);
-          return;
-        }
-
-        if (activeStroke) {
-          activeStroke.points.push(wp);
-          renderStrokes();
-        }
-      });
-
-      drawCanvas.addEventListener('pointerup', (e) => {
-        if (isErasing) {
-          isErasing = false;
-          drawCanvas.releasePointerCapture(e.pointerId);
-        }
-        if (activeStroke) {
-          state.strokes.push(activeStroke);
-          activeStroke = null;
-          drawCanvas.releasePointerCapture(e.pointerId);
-          renderStrokes();
-          scheduleSave();
-        }
-      });
-
-      // Infinite Canvas Pan & Zoom
-      viewportEl.addEventListener('pointerdown', (e) => {
-        if (e.target === viewportEl || e.target === worldEl) {
-          document.querySelectorAll('.scratch-item').forEach(el => el.classList.remove('selected'));
-          selectedItemId = null;
-        }
-
-        if (e.button === 1 || (e.button === 0 && (spacePressed || currentTool === 'pan'))) {
-          e.preventDefault();
-          isPanning = true;
-          document.body.classList.add('panning');
-          panStart = { x: e.clientX - state.viewport.x, y: e.clientY - state.viewport.y };
-          viewportEl.setPointerCapture(e.pointerId);
-        }
-      });
-
-      window.addEventListener('pointermove', (e) => {
-        lastMousePos = { x: e.clientX, y: e.clientY };
-        if (!isPanning) return;
-        state.viewport.x = e.clientX - panStart.x;
-        state.viewport.y = e.clientY - panStart.y;
-        updateTransform();
-      });
-
-      window.addEventListener('pointerup', () => {
-        if (isPanning) {
-          isPanning = false;
-          document.body.classList.remove('panning');
-          scheduleSave();
-        }
-      });
-
-      // Double-click blank canvas to create sticky note
-      viewportEl.addEventListener('dblclick', (e) => {
-        if (e.target !== viewportEl && e.target !== worldEl) return;
-        if (currentTool !== 'select') setTool('select');
-        const wp = screenToWorld(e.clientX, e.clientY);
-        createNote(wp.x - 130, wp.y - 30);
-      });
-
-      // Mouse Wheel / Trackpad Pan & Cursor-Centered Zoom
-      window.addEventListener('wheel', (e) => {
-        if (e.target.closest('.note-textarea') && !e.ctrlKey && !e.metaKey) return;
-        e.preventDefault();
-
-        if (e.ctrlKey || e.metaKey) {
-          const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
-          zoomAtPoint(e.clientX, e.clientY, state.viewport.zoom * zoomFactor);
-        } else {
-          state.viewport.x -= e.deltaX;
-          state.viewport.y -= e.deltaY;
-          updateTransform();
-          scheduleSave();
-        }
-      }, { passive: false });
-
-      function zoomAtPoint(sx, sy, targetZoom) {
-        const clampedZoom = Math.min(4, Math.max(0.15, targetZoom));
-        const wx = (sx - state.viewport.x) / state.viewport.zoom;
-        const wy = (sy - state.viewport.y) / state.viewport.zoom;
-
-        state.viewport.zoom = clampedZoom;
-        state.viewport.x = sx - wx * clampedZoom;
-        state.viewport.y = sy - wy * clampedZoom;
-        updateTransform();
-        scheduleSave();
-      }
-
-      // Clipboard Paste (Ctrl+V) for Images & Text
-      window.addEventListener('paste', (e) => {
-        if (document.activeElement && document.activeElement.tagName === 'TEXTAREA') return;
-
-        const items = e.clipboardData?.items;
-        if (!items) return;
-
-        const wp = screenToWorld(lastMousePos.x, lastMousePos.y);
-
-        for (const item of items) {
-          if (item.type.startsWith('image/')) {
-            e.preventDefault();
-            const file = item.getAsFile();
-            const reader = new FileReader();
-            reader.onload = (ev) => createImageItem(wp.x, wp.y, ev.target.result);
-            reader.readAsDataURL(file);
-            return;
-          }
-        }
-
-        const text = e.clipboardData.getData('text/plain');
-        if (text && text.trim()) {
-          e.preventDefault();
-          createNote(wp.x - 130, wp.y - 40, text.trim(), 'offWhite');
-          showToast('Pasted text into a new note');
-        }
-      });
-
-      // Drag & Drop Image Files
-      window.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        dropOverlay.classList.add('active');
-      });
-
-      window.addEventListener('dragleave', (e) => {
-        if (e.relatedTarget === null) {
-          dropOverlay.classList.remove('active');
-        }
-      });
-
-      window.addEventListener('drop', (e) => {
-        e.preventDefault();
-        dropOverlay.classList.remove('active');
-        const files = e.dataTransfer?.files;
-        if (!files || files.length === 0) return;
-
-        const wp = screenToWorld(e.clientX, e.clientY);
-        let offset = 0;
-        for (const file of files) {
-          if (file.type.startsWith('image/')) {
-            const reader = new FileReader();
-            const curOffset = offset;
-            reader.onload = (ev) => createImageItem(wp.x + curOffset, wp.y + curOffset, ev.target.result);
-            reader.readAsDataURL(file);
-            offset += 30;
-          }
-        }
-      });
-
-      // Tool Mode Switching
-      function setTool(tool) {
-        currentTool = tool;
-        document.body.classList.remove('mode-select', 'mode-pen', 'mode-highlighter', 'mode-eraser', 'mode-pan');
-        document.body.classList.add(`mode-${tool}`);
-
-        document.querySelectorAll('.dock-tool-btn').forEach(btn => {
-          const isMatch = btn.dataset.tool === tool;
-          btn.classList.toggle('active', isMatch);
-        });
-
-        const penOptions = document.getElementById('pen-options');
-        if (tool === 'pen' || tool === 'highlighter' || tool === 'eraser') {
-          penOptions.classList.remove('hidden');
-          penOptions.classList.add('flex');
-        } else {
-          penOptions.classList.add('hidden');
-          penOptions.classList.remove('flex');
-        }
-      }
-
-      document.querySelectorAll('.dock-tool-btn').forEach(btn => {
-        btn.addEventListener('click', () => setTool(btn.dataset.tool));
-      });
-
-      // Pen Colors & Stroke Widths
-      document.querySelectorAll('.pen-color').forEach(btn => {
-        btn.addEventListener('click', () => {
-          penColor = btn.dataset.color;
-          document.querySelectorAll('.pen-color').forEach(b => b.classList.remove('ring-2', 'ring-offset-1', 'ring-gray-800'));
-          btn.classList.add('ring-2', 'ring-offset-1', 'ring-gray-800');
-          if (currentTool === 'eraser') setTool('pen');
-        });
-      });
-
-      document.querySelectorAll('.pen-width').forEach(btn => {
-        btn.addEventListener('click', () => {
-          penWidth = Number(btn.dataset.width);
-          document.querySelectorAll('.pen-width').forEach(b => {
-            b.classList.remove('bg-white/75', 'text-gray-900', 'font-semibold', 'shadow-2xs');
-            b.classList.add('opacity-80');
-          });
-          btn.classList.add('bg-white/75', 'text-gray-900', 'font-semibold', 'shadow-2xs');
-          btn.classList.remove('opacity-80');
-        });
-      });
-
-      document.getElementById('btn-undo-stroke').addEventListener('click', () => {
-        if (state.strokes.length > 0) {
-          redoStrokes.push(state.strokes.pop());
-          renderStrokes();
-          scheduleSave();
-        }
-      });
-
-      document.getElementById('btn-redo-stroke').addEventListener('click', () => {
-        if (redoStrokes.length > 0) {
-          state.strokes.push(redoStrokes.pop());
-          renderStrokes();
-          scheduleSave();
-        }
-      });
-
-      document.getElementById('btn-clear-strokes').addEventListener('click', () => {
-        if (state.strokes.length === 0) return;
-        state.strokes = [];
-        redoStrokes = [];
-        renderStrokes();
-        scheduleSave();
-        showToast('All ink strokes cleared');
-      });
-
-      // Top Toolbar & Quick-Add Button Actions
-      document.getElementById('btn-add-note').addEventListener('click', () => {
-        const center = screenToWorld(window.innerWidth / 2, window.innerHeight / 2);
-        const jitter = (Math.random() - 0.5) * 60;
-        createNote(center.x - 130 + jitter, center.y - 105 + jitter);
-      });
-
-      document.getElementById('btn-paste-clip').addEventListener('click', async () => {
-        try {
-          if (navigator.clipboard && navigator.clipboard.read) {
-            const clipItems = await navigator.clipboard.read();
-            const center = screenToWorld(window.innerWidth / 2, window.innerHeight / 2);
-            for (const item of clipItems) {
-              const imgType = item.types.find(t => t.startsWith('image/'));
-              if (imgType) {
-                const blob = await item.getType(imgType);
-                const reader = new FileReader();
-                reader.onload = ev => createImageItem(center.x, center.y, ev.target.result);
-                reader.readAsDataURL(blob);
-                return;
-              }
-              if (item.types.includes('text/plain')) {
-                const blob = await item.getType('text/plain');
-                const txt = await blob.text();
-                if (txt.trim()) {
-                  createNote(center.x - 130, center.y - 80, txt.trim(), 'offWhite');
-                  showToast('Clipboard text pasted');
-                  return;
-                }
-              }
-            }
-          }
-          showToast('Press Ctrl+V (or Cmd+V) to paste directly');
-        } catch (err) {
-          showToast('Press Ctrl+V (or Cmd+V) to paste directly');
-        }
-      });
-
-      opacitySlider.addEventListener('input', (e) => {
-        applyOpacity(Number(e.target.value) / 100);
-        scheduleSave();
-      });
-
-      document.getElementById('btn-theme').addEventListener('click', () => {
-        applyTheme(!state.darkTheme);
-        scheduleSave();
-      });
-
-      // Always-on-Top Floating Window (Document Picture-in-Picture API)
-      document.getElementById('btn-pip').addEventListener('click', async () => {
-        if ('documentPictureInPicture' in window) {
-          try {
-            const pipWin = await window.documentPictureInPicture.requestWindow({
-              width: 460,
-              height: 540
-            });
-            [...document.styleSheets].forEach(sheet => {
-              try {
-                const cssRules = [...sheet.cssRules].map(r => r.cssText).join('');
-                const style = document.createElement('style');
-                style.textContent = cssRules;
-                pipWin.document.head.appendChild(style);
-              } catch (e) {
-                if (sheet.href) {
-                  const link = document.createElement('link');
-                  link.rel = 'stylesheet';
-                  link.href = sheet.href;
-                  pipWin.document.head.appendChild(link);
-                }
-              }
-            });
-            pipWin.document.body.innerHTML = `
-              <div style="font-family:Inter,sans-serif;padding:14px;background:#f5f6f8;height:100vh;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong style="font-size:13px;color:#1f2937;">( &nbsp; ) Infinite Scratchpad · Pinned</strong>
-                  <span style="font-size:11px;color:#6b7280;">Always on Top</span>
-                </div>
-                <textarea id="pip-note" placeholder="Quick pinned scratchpad (auto-syncs to main board)..." style="flex:1;width:100%;border:1px solid #d1d5db;border-radius:16px;padding:12px;font-size:14px;line-height:1.5;resize:none;outline:none;background:#ffffff;color:#1f2937;box-shadow:0 4px 12px rgba(0,0,0,0.04);"></textarea>
-              </div>
-            `;
-            const pipTa = pipWin.document.getElementById('pip-note');
-            const firstNote = state.items.find(i => i.type === 'note');
-            if (firstNote) pipTa.value = firstNote.content;
-
-            pipTa.addEventListener('input', () => {
-              let target = state.items.find(i => i.type === 'note');
-              if (!target) {
-                const c = screenToWorld(window.innerWidth / 2, window.innerHeight / 2);
-                target = createNote(c.x - 130, c.y - 100, pipTa.value);
-              } else {
-                target.content = pipTa.value;
-                const domTa = worldEl.querySelector(`.scratch-item[data-id="${target.id}"] textarea`);
-                if (domTa) domTa.value = pipTa.value;
-                scheduleSave();
-              }
-            });
-            showToast('Always-on-top floating window opened');
-          } catch (err) {
-            showToast('Browser blocked floating window; try Windows PowerToys (Win+Ctrl+T)');
-          }
-        } else {
-          document.getElementById('help-modal').classList.remove('hidden');
-        }
-      });
-
-      // Zoom HUD Controls
-      document.getElementById('btn-zoom-in').addEventListener('click', () => {
-        zoomAtPoint(window.innerWidth / 2, window.innerHeight / 2, state.viewport.zoom * 1.2);
-      });
-      document.getElementById('btn-zoom-out').addEventListener('click', () => {
-        zoomAtPoint(window.innerWidth / 2, window.innerHeight / 2, state.viewport.zoom / 1.2);
-      });
-      zoomResetBtn.addEventListener('click', () => {
-        state.viewport = { x: 0, y: 0, zoom: 1 };
-        updateTransform();
-        scheduleSave();
-        showToast('View reset to origin (100%)');
-      });
-
-      // More Menu & Modals
-      const moreMenu = document.getElementById('more-menu');
-      document.getElementById('btn-more').addEventListener('click', (e) => {
-        e.stopPropagation();
-        moreMenu.classList.toggle('hidden');
-      });
-      window.addEventListener('click', () => moreMenu.classList.add('hidden'));
-
-      document.getElementById('btn-toggle-grid').addEventListener('click', () => {
-        state.showGrid = !state.showGrid;
-        gridLayer.style.display = state.showGrid ? 'block' : 'none';
-        document.getElementById('grid-status').textContent = state.showGrid ? 'On' : 'Off';
-        scheduleSave();
-      });
-
-      document.getElementById('btn-export').addEventListener('click', () => {
-        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `infinite-scratchpad-${new Date().toISOString().slice(0, 10)}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        showToast('Canvas backup exported');
-      });
-
-      document.getElementById('input-import').addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          try {
-            const imported = JSON.parse(ev.target.result);
-            if (imported && Array.isArray(imported.items)) {
-              state = { ...state, ...imported };
-              rebuildAll();
-              scheduleSave();
-              showToast('Backup imported successfully');
-            }
-          } catch (err) {
-            showToast('Invalid JSON backup file');
-          }
-        };
-        reader.readAsText(file);
-        e.target.value = '';
-      });
-
-      document.getElementById('btn-help').addEventListener('click', () => {
-        document.getElementById('help-modal').classList.remove('hidden');
-      });
-      document.getElementById('btn-close-help').addEventListener('click', () => {
-        document.getElementById('help-modal').classList.add('hidden');
-      });
-      document.getElementById('btn-ok-help').addEventListener('click', () => {
-        document.getElementById('help-modal').classList.add('hidden');
-      });
-
-      document.getElementById('btn-clear-all').addEventListener('click', () => {
-        document.getElementById('confirm-modal').classList.remove('hidden');
-      });
-      document.getElementById('btn-cancel-clear').addEventListener('click', () => {
-        document.getElementById('confirm-modal').classList.add('hidden');
-      });
-      document.getElementById('btn-confirm-clear').addEventListener('click', () => {
-        state.items = [];
-        state.strokes = [];
-        redoStrokes = [];
-        worldEl.innerHTML = '';
-        renderStrokes();
-        scheduleSave();
-        document.getElementById('confirm-modal').classList.add('hidden');
-        showToast('Canvas cleared');
-      });
-
-      // Keyboard Shortcuts
-      window.addEventListener('keydown', (e) => {
-        if (e.code === 'Space' && document.activeElement?.tagName !== 'TEXTAREA') {
-          spacePressed = true;
-          document.body.classList.add('space-pressed');
-        }
-
-        if (document.activeElement?.tagName === 'TEXTAREA') {
-          if (e.key === 'Escape') document.activeElement.blur();
-          return;
-        }
-
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-          e.preventDefault();
-          document.getElementById('btn-undo-stroke').click();
-        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
-          e.preventDefault();
-          document.getElementById('btn-redo-stroke').click();
-        } else if (e.key.toLowerCase() === 'v') {
-          setTool('select');
-        } else if (e.key.toLowerCase() === 'p') {
-          setTool('pen');
-        } else if (e.key.toLowerCase() === 'h') {
-          setTool('highlighter');
-        } else if (e.key.toLowerCase() === 'e') {
-          setTool('eraser');
-        } else if (e.key.toLowerCase() === 'm') {
-          setTool('pan');
-        } else if (e.key.toLowerCase() === 'n') {
-          e.preventDefault();
-          document.getElementById('btn-add-note').click();
-        } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedItemId) {
-          state.items = state.items.filter(i => i.id !== selectedItemId);
-          const el = worldEl.querySelector(`.scratch-item[data-id="${selectedItemId}"]`);
-          if (el) el.remove();
-          selectedItemId = null;
-          scheduleSave();
-        }
-      });
-
-      window.addEventListener('keyup', (e) => {
-        if (e.code === 'Space') {
-          spacePressed = false;
-          document.body.classList.remove('space-pressed');
-        }
-      });
-
-      // LocalStorage Persistence
-      function scheduleSave() {
-        clearTimeout(saveTimeout);
-        saveTimeout = setTimeout(() => {
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          } catch (err) {
-            console.warn('LocalStorage quota exceeded:', err);
-          }
-        }, 300);
-      }
-
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            state = { ...state, ...parsed };
-            topZIndex = state.items.reduce((max, i) => Math.max(max, i.zIndex || 10), 10);
-          } else {
-            // Starter English sticky notes on first launch
-            const cx = window.innerWidth / 2;
-            const cy = window.innerHeight / 2;
-            createNote(
-              cx - 290,
-              cy - 120,
-              'Welcome to Infinite Scratchpad\n\n• Double-click anywhere to create a note\n• Press Ctrl+V to paste images or text\n• Drag & drop image files onto the canvas\n• Use the bottom glass dock to draw or pan',
-              'pureWhite'
-            );
-            createNote(
-              cx + 20,
-              cy - 100,
-              'Desktop Overlay Tips:\n\nLower the Opacity slider in the top bar (e.g., 40%) and click Float Window to pin this scratchpad over PDFs, CAD, or code.',
-              'mistGray'
-            );
-          }
-        } catch (err) {
-          console.error('Failed to load saved canvas:', err);
-        }
-      }
-
-      function rebuildAll() {
-        worldEl.innerHTML = '';
-        state.items.forEach(item => renderItem(item));
-        applyTheme(state.darkTheme);
-        applyOpacity(state.opacity);
-        gridLayer.style.display = state.showGrid ? 'block' : 'none';
-        document.getElementById('grid-status').textContent = state.showGrid ? 'On' : 'Off';
-        updateTransform();
-      }
-
-      // Generate high-res PNG for Apple Touch Icon / desktop shortcut
-      function generateAppIcons() {
-        try {
-          const iconCanvas = document.createElement('canvas');
-          iconCanvas.width = 180;
-          iconCanvas.height = 180;
-          const ctx = iconCanvas.getContext('2d');
-
-          ctx.fillStyle = '#F5F6F8';
-          ctx.beginPath();
-          ctx.roundRect(0, 0, 180, 180, 40);
-          ctx.fill();
-
-          ctx.strokeStyle = '#6B7280';
-          ctx.lineWidth = 12;
-          ctx.lineCap = 'round';
-
-          ctx.beginPath();
-          ctx.moveTo(45, 48);
-          ctx.bezierCurveTo(20, 73, 20, 107, 45, 132);
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.moveTo(135, 48);
-          ctx.bezierCurveTo(160, 73, 160, 107, 135, 132);
-          ctx.stroke();
-
-          const appleLink = document.getElementById('apple-icon-link');
-          if (appleLink) {
-            appleLink.href = iconCanvas.toDataURL('image/png');
-          }
-        } catch (e) {
-          // Ignore environments restricting canvas export
-        }
-      }
-
-      // Initialize App
-      window.addEventListener('resize', resizeDrawCanvas);
-      generateAppIcons();
-      loadState();
-      applyTheme(state.darkTheme);
-      applyOpacity(state.opacity);
-      gridLayer.style.display = state.showGrid ? 'block' : 'none';
-      document.getElementById('grid-status').textContent = state.showGrid ? 'On' : 'Off';
-      state.items.forEach(item => renderItem(item));
-      resizeDrawCanvas();
       updateTransform();
-    })();
+    }, { passive: false });
+
+    document.getElementById('zoom-reset').addEventListener('click', () => {
+      scale = 1; panX = window.innerWidth / 2; panY = window.innerHeight / 2;
+      updateTransform();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && document.activeElement.contentEditable !== 'true') {
+        spacePressed = true;
+        viewport.style.cursor = 'grab';
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') {
+        spacePressed = false;
+        viewport.style.cursor = currentTool === 'select' ? 'default' : 'crosshair';
+      }
+    });
+
+    function screenToCanvas(clientX, clientY) {
+      return {
+        x: (clientX - panX) / scale + 5000,
+        y: (clientY - panY) / scale + 5000
+      };
+    }
+
+    function saveInkSnapshot() {
+      if (inkHistory.length > 20) inkHistory.shift();
+      inkHistory.push(canvas.toDataURL());
+    }
+    saveInkSnapshot();
+
+    viewport.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.note-card')) return;
+      if (e.button === 1 || spacePressed || currentTool === 'pan') {
+        isPanning = true;
+        startPan = { x: e.clientX - panX, y: e.clientY - panY };
+        viewport.style.cursor = 'grabbing';
+        return;
+      }
+      if (['pen', 'marker', 'eraser'].includes(currentTool) && e.button === 0) {
+        isDrawing = true;
+        lastPt = screenToCanvas(e.clientX, e.clientY);
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (isPanning) {
+        panX = e.clientX - startPan.x;
+        panY = e.clientY - startPan.y;
+        updateTransform();
+        return;
+      }
+      if (isDrawing) {
+        const pt = screenToCanvas(e.clientX, e.clientY);
+        ctx.beginPath();
+        ctx.moveTo(lastPt.x, lastPt.y);
+        ctx.lineTo(pt.x, pt.y);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (currentTool === 'eraser') {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.lineWidth = 24;
+        } else if (currentTool === 'marker') {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = 'rgba(107, 114, 128, 0.28)';
+          ctx.lineWidth = 16;
+        } else {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = '#1f2937';
+          ctx.lineWidth = 2.5;
+        }
+        ctx.stroke();
+        lastPt = pt;
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (isPanning) {
+        isPanning = false;
+        viewport.style.cursor = (spacePressed || currentTool === 'pan') ? 'grab' : 'default';
+      }
+      if (isDrawing) {
+        isDrawing = false;
+        saveInkSnapshot();
+        persistState();
+      }
+    });
+
+    document.getElementById('undo-btn').addEventListener('click', () => {
+      if (inkHistory.length <= 1) return;
+      inkHistory.pop();
+      const img = new Image();
+      img.onload = () => {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.clearRect(0, 0, 10000, 10000);
+        ctx.drawImage(img, 0, 0);
+        persistState();
+      };
+      img.src = inkHistory[inkHistory.length - 1];
+    });
+
+    document.getElementById('clear-ink-btn').addEventListener('click', () => {
+      ctx.clearRect(0, 0, 10000, 10000);
+      saveInkSnapshot();
+      persistState();
+    });
+
+    // 便條紙與圖片貼上
+    function createCard({ x, y, width = 230, height = 160, text = '', imgSrc = null, bg = '#ffffff' }) {
+      const card = document.createElement('div');
+      card.className = 'note-card';
+      card.style.left = `${x}px`;
+      card.style.top = `${y}px`;
+      card.style.width = `${width}px`;
+      card.style.height = `${height}px`;
+      card.style.background = bg;
+
+      const header = document.createElement('div');
+      header.className = 'note-header';
+
+      const colorsDiv = document.createElement('div');
+      colorsDiv.className = 'note-colors';
+      NOTE_COLORS.forEach(c => {
+        const dot = document.createElement('span');
+        dot.className = 'color-dot';
+        dot.style.background = c;
+        dot.onclick = () => { card.style.background = c; persistState(); };
+        colorsDiv.appendChild(dot);
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'note-del';
+      delBtn.innerHTML = '&times;';
+      delBtn.onclick = () => { card.remove(); persistState(); };
+
+      header.appendChild(colorsDiv);
+      header.appendChild(delBtn);
+      card.appendChild(header);
+
+      if (imgSrc) {
+        const img = document.createElement('img');
+        img.className = 'note-img';
+        img.src = imgSrc;
+        card.appendChild(img);
+      } else {
+        const body = document.createElement('div');
+        body.className = 'note-body';
+        body.contentEditable = 'true';
+        body.textContent = text;
+        body.addEventListener('input', persistState);
+        card.appendChild(body);
+      }
+
+      let dragging = false, offset = { x: 0, y: 0 };
+      header.addEventListener('pointerdown', (e) => {
+        if (e.target === delBtn || e.target.classList.contains('color-dot')) return;
+        dragging = true;
+        offset = { x: e.clientX / scale - parseFloat(card.style.left), y: e.clientY / scale - parseFloat(card.style.top) };
+        e.stopPropagation();
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        card.style.left = `${e.clientX / scale - offset.x}px`;
+        card.style.top = `${e.clientY / scale - offset.y}px`;
+      });
+      window.addEventListener('pointerup', () => {
+        if (dragging) { dragging = false; persistState(); }
+      });
+
+      new ResizeObserver(() => persistState()).observe(card);
+      world.appendChild(card);
+      persistState();
+      return card;
+    }
+
+    document.getElementById('add-note-btn').addEventListener('click', () => {
+      createCard({
+        x: (window.innerWidth / 2 - panX) / scale - 115,
+        y: (window.innerHeight / 2 - panY) / scale - 80,
+        text: ''
+      });
+    });
+
+    viewport.addEventListener('dblclick', (e) => {
+      if (e.target.closest('.note-card')) return;
+      createCard({
+        x: (e.clientX - panX) / scale - 115,
+        y: (e.clientY - panY) / scale - 40,
+        text: ''
+      });
+    });
+
+    window.addEventListener('paste', (e) => {
+      if (document.activeElement.contentEditable === 'true') return;
+      const items = e.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            createCard({
+              x: (window.innerWidth / 2 - panX) / scale - 160,
+              y: (window.innerHeight / 2 - panY) / scale - 120,
+              width: 320, height: 240, imgSrc: ev.target.result
+            });
+          };
+          reader.readAsDataURL(item.getAsFile());
+          return;
+        }
+      }
+      const txt = e.clipboardData?.getData('text/plain');
+      if (txt) {
+        createCard({
+          x: (window.innerWidth / 2 - panX) / scale - 115,
+          y: (window.innerHeight / 2 - panY) / scale - 80,
+          text: txt
+        });
+      }
+    });
+
+    function persistState() {
+      const cards = [...document.querySelectorAll('.note-card')].map(c => ({
+        x: parseFloat(c.style.left),
+        y: parseFloat(c.style.top),
+        width: c.offsetWidth,
+        height: c.offsetHeight,
+        bg: c.style.background,
+        text: c.querySelector('.note-body')?.textContent || '',
+        imgSrc: c.querySelector('.note-img')?.src || null
+      }));
+      localStorage.setItem('infinite_scratchpad_v1', JSON.stringify({ cards }));
+    }
+
+    const saved = JSON.parse(localStorage.getItem('infinite_scratchpad_v1') || 'null');
+    if (saved?.cards?.length) {
+      saved.cards.forEach(c => createCard(c));
+    } else {
+      createCard({
+        x: -120, y: -90, width: 250, height: 150,
+        text: '• Drag top-left slider (5%–100%) to fade whole window\n• Top-right buttons minimize or close window\n• Double-click anywhere to add a note'
+      });
+    }
   </script>
 </body>
 </html>
