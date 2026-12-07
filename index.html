@@ -600,3 +600,214 @@
         body.contentEditable = 'true';
         body.textContent = text;
         body.addEventListener('input', schedulePersist);
+        card.appendChild(body);
+      }
+
+      let dragging = false, offset = { x: 0, y: 0 };
+      header.addEventListener('pointerdown', (e) => {
+        if (e.target === delBtn || e.target.classList.contains('color-dot')) return;
+        dragging = true;
+        offset = { x: e.clientX / scale - parseFloat(card.style.left), y: e.clientY / scale - parseFloat(card.style.top) };
+        e.stopPropagation();
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        card.style.left = `${e.clientX / scale - offset.x}px`;
+        card.style.top = `${e.clientY / scale - offset.y}px`;
+      });
+      window.addEventListener('pointerup', () => {
+        if (dragging) { dragging = false; schedulePersist(); }
+      });
+
+      card.addEventListener('pointerup', () => schedulePersist());
+
+      world.appendChild(card);
+      if (!skipPersist) schedulePersist();
+      return card;
+    }
+
+    document.getElementById('add-note-btn').addEventListener('click', () => {
+      createCard({
+        x: (window.innerWidth / 2 - panX) / scale - 115,
+        y: (window.innerHeight / 2 - panY) / scale - 80,
+        text: ''
+      });
+    });
+
+    viewport.addEventListener('dblclick', (e) => {
+      if (e.target.closest('.note-card')) return;
+      createCard({
+        x: (e.clientX - panX) / scale - 115,
+        y: (e.clientY - panY) / scale - 40,
+        text: ''
+      });
+    });
+
+    window.addEventListener('paste', (e) => {
+      if (document.activeElement.contentEditable === 'true') return;
+      const items = e.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (!file) return;
+          optimizePastedImage(file, ({ dataUrl, displayW, displayH }) => {
+            createCard({
+              x: (window.innerWidth / 2 - panX) / scale - displayW / 2,
+              y: (window.innerHeight / 2 - panY) / scale - displayH / 2,
+              width: displayW,
+              height: displayH,
+              imgSrc: dataUrl
+            });
+          });
+          return;
+        }
+      }
+      const txt = e.clipboardData?.getData('text/plain');
+      if (txt) {
+        createCard({
+          x: (window.innerWidth / 2 - panX) / scale - 115,
+          y: (window.innerHeight / 2 - panY) / scale - 80,
+          text: txt
+        });
+      }
+    });
+
+    function getWorkspaceData() {
+      const cards = [...document.querySelectorAll('.note-card')].map(c => ({
+        x: parseFloat(c.style.left),
+        y: parseFloat(c.style.top),
+        width: c.offsetWidth,
+        height: c.offsetHeight,
+        bg: c.style.background,
+        text: c.querySelector('.note-body')?.textContent || '',
+        imgSrc: c.querySelector('.note-img')?.src || null
+      }));
+      return {
+        version: 1,
+        title: currentFileName,
+        view: { scale, panX, panY },
+        cards,
+        inkDataUrl: cachedInkDataUrl
+      };
+    }
+
+    function applyWorkspaceData(data, fileName = 'Infinite Scratchpad') {
+      document.querySelectorAll('.note-card').forEach(c => c.remove());
+      (data.cards || []).forEach(c => createCard(c, true));
+
+      if (data.view) {
+        scale = data.view.scale || 1;
+        panX = data.view.panX ?? window.innerWidth / 2;
+        panY = data.view.panY ?? window.innerHeight / 2;
+      } else {
+        scale = 1;
+        panX = window.innerWidth / 2;
+        panY = window.innerHeight / 2;
+      }
+      updateTransform();
+
+      inkHistory = [data.inkDataUrl || ''];
+      loadInkFromDataURL(data.inkDataUrl || null, false);
+
+      currentFileName = fileName;
+      pageTitleLabel.textContent = currentFileName;
+      schedulePersist();
+    }
+
+    function schedulePersist() {
+      clearTimeout(persistTimer);
+      persistTimer = setTimeout(() => {
+        try {
+          localStorage.setItem('infinite_scratchpad_v2', JSON.stringify(getWorkspaceData()));
+        } catch (e) {}
+      }, 1000);
+    }
+
+    function newBlankPage() {
+      if (!confirm('Start a new blank page? Unsaved changes on the current page will be cleared.')) return;
+      applyWorkspaceData({ cards: [], inkDataUrl: null }, 'Untitled Page');
+      showToast('New blank page created');
+    }
+
+    function savePageToFile() {
+      const data = getWorkspaceData();
+      const timestamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+      const suggestedName = currentFileName === 'Infinite Scratchpad' || currentFileName === 'Untitled Page'
+        ? `scratchpad-${timestamp}.scratchpad`
+        : `${currentFileName.replace(/\.scratchpad$/i, '')}.scratchpad`;
+
+      const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = suggestedName;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      currentFileName = suggestedName.replace(/\.scratchpad$/i, '');
+      pageTitleLabel.textContent = currentFileName;
+      showToast(`Saved: ${suggestedName}`);
+    }
+
+    const openFileInput = document.getElementById('open-file-input');
+    function triggerOpenPage() {
+      openFileInput.value = '';
+      openFileInput.click();
+    }
+
+    openFileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const cleanTitle = file.name.replace(/\.(scratchpad|json)$/i, '');
+          applyWorkspaceData(parsed, cleanTitle);
+          showToast(`Opened: ${file.name}`);
+        } catch (err) {
+          alert('Invalid scratchpad file.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('new-page-btn').addEventListener('click', newBlankPage);
+    document.getElementById('save-page-btn').addEventListener('click', savePageToFile);
+    document.getElementById('open-page-btn').addEventListener('click', triggerOpenPage);
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        savePageToFile();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        triggerOpenPage();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        newBlankPage();
+      } else if (e.code === 'Space' && document.activeElement.contentEditable !== 'true') {
+        spacePressed = true;
+        viewport.style.cursor = 'grab';
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') {
+        spacePressed = false;
+        viewport.style.cursor = currentTool === 'select' ? 'default' : 'crosshair';
+      }
+    });
+
+    const saved = JSON.parse(localStorage.getItem('infinite_scratchpad_v2') || 'null');
+    if (saved) {
+      applyWorkspaceData(saved, saved.title || 'Infinite Scratchpad');
+    } else {
+      inkHistory = [''];
+      createCard({
+        x: -120, y: -90, width: 250, height: 150,
+        text: '• New / Open / Save buttons on top bar\n• Ctrl+S to save, Ctrl+O to open old pages\n• Drag top-left slider to fade whole window'
+      });
+    }
+  </script>
+</body>
+</html>
