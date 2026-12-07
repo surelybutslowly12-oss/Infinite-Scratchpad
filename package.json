@@ -10,7 +10,8 @@
     "appId": "com.infinite.scratchpad",
     "productName": "Infinite Scratchpad",
     "win": {
-      "target": "portable"
+      "target": "portable",
+      "icon": "icon.ico"
     }
   },
   "devDependencies": {
